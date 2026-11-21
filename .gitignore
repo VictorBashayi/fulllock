@@ -65,3 +65,6 @@ keystore.properties
 *.p12
 *.pfx
 .env
+
+# Brainstorm companion mockups
+.superpowers/
