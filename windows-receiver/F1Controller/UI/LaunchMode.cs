@@ -4,6 +4,9 @@ namespace F1Controller.UI;
 
 public enum Launch { Headless, Window }
 
+/// <summary>How the process uses the terminal it may have been started from.</summary>
+public enum ConsoleUse { None, Output, SignalsOnly }
+
 /// <summary>
 /// Window or no window, decided from the real stdout handle. Console.IsOutputRedirected can't be used:
 /// it reports true for a GUI process with no handle at all, i.e. a double-click.
@@ -18,6 +21,18 @@ public static class LaunchMode
         stdoutFileType is FileTypeDisk or FileTypePipe ? Launch.Headless : Launch.Window;
 
     public static Launch Detect() => Pick(GetFileType(GetStdHandle(StdOutputHandle)));
+
+    /// <summary>
+    /// The window never stays attached: a terminal's Ctrl+C or close would kill it without restoring HidHide.
+    /// One-shot commands print to the terminal. Headless keeps its pipe/file and attaches only so Ctrl+C reaches it.
+    /// </summary>
+    public static ConsoleUse ConsoleFor(Launch launch, Command command) =>
+        launch == Launch.Headless ? ConsoleUse.SignalsOnly
+        : command == Command.Run ? ConsoleUse.None
+        : ConsoleUse.Output;
+
+    /// <summary>Attach to the parent's console for Ctrl+C only; stdout stays the pipe or file.</summary>
+    public static void AttachParentForSignals() => AttachConsole(AttachParentProcess);
 
     /// <summary>
     /// When started from a terminal, write Console output there (one-shot commands like --new-code).

@@ -104,9 +104,13 @@ public class SnapshotTests
     }
 
     [Fact]
-    public void LastingWarning_BeatsOneOff() =>
-        Assert.Equal("Close DS4Windows",
-            From(In() with { LastingWarning = "Close DS4Windows", OneOffWarning = "Settings not saved" }).Warning);
+    public void OneOff_BeatsLasting_ForItsTenSeconds()
+    {
+        // Tuning needs a DS4, which is exactly when "Install HidHide" can show for the whole session
+        var both = In() with { PadConnected = true, LastingWarning = "Install HidHide", OneOffWarning = "Settings not saved" };
+        Assert.Equal("Settings not saved", From(both with { OneOffAge = TimeSpan.FromSeconds(2) }).Warning);
+        Assert.Equal("Install HidHide", From(both with { OneOffAge = TimeSpan.FromSeconds(10) }).Warning);
+    }
 
     [Fact]
     public void OneOff_ClearsAfter10s()

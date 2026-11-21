@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,51 +17,30 @@ class Program
     static int Main(string[] args)
     {
         var launch = LaunchMode.Detect();
-        if (launch == Launch.Window) LaunchMode.AttachParentConsole(); // started from a terminal: print there
-
-        int port = 5555;
-        bool validate = false, logTransport = false, noVigem = false, noTelemetry = false, radioDemo = false;
-        bool hidHideCleanup = false, newCode = false;
-
-        for (int i = 0; i < args.Length; i++)
+        var cmd = CommandLine.Parse(args);
+        switch (LaunchMode.ConsoleFor(launch, cmd.Command))
         {
-            switch (args[i])
-            {
-                case "--port" when i + 1 < args.Length:
-                    if (!int.TryParse(args[++i], out port) || port < 1 || port > 65535)
-                    {
-                        Console.Error.WriteLine("Invalid port number.");
-                        return 1;
-                    }
-                    break;
-                case "--validate": validate = true; break;
-                case "--log-transport": logTransport = true; break;
-                case "--no-vigem": noVigem = true; break;
-                case "--no-telemetry": noTelemetry = true; break;
-                case "--radio-demo": radioDemo = true; break;
-                case "--ds4": break; // the mode is detected now; kept so old shortcuts and scripts still work
-                case "--hidhide-cleanup": hidHideCleanup = true; break;
-                case "--new-code": newCode = true; break;
-                case "--help":
-                case "-h":
-                    PrintUsage();
-                    return 0;
-                default:
-                    Console.Error.WriteLine($"Unknown argument: {args[i]}");
-                    PrintUsage();
-                    return 1;
-            }
+            case ConsoleUse.Output: LaunchMode.AttachParentConsole(); break; // started from a terminal: print there
+            case ConsoleUse.SignalsOnly: LaunchMode.AttachParentForSignals(); break;
+        }
+
+        if (cmd.Command == Command.Help) { PrintUsage(); return 0; }
+        if (cmd.Command == Command.Error)
+        {
+            Console.Error.WriteLine(cmd.Error);
+            PrintUsage();
+            return 1;
         }
 
         // Uninstaller: undo FullLock's HidHide changes and remove it from the whitelist
-        if (hidHideCleanup)
+        if (cmd.Command == Command.HidHideCleanup)
         {
             Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine)?.Cleanup();
             return 0;
         }
 
         // Rotates the pair code without starting the receiver or touching drivers
-        if (newCode)
+        if (cmd.Command == Command.NewCode)
         {
             var fresh = Security.PairingStore.CreateNew(AppPaths.Default.PairingFile);
             Console.WriteLine($"New pair code: {Security.PairingCode.Format(fresh.Code)} — re-pair every phone.");
@@ -80,8 +60,8 @@ class Program
             return 0;
         }
 
-        var options = new EngineOptions(port, noVigem, noTelemetry, validate, logTransport, radioDemo);
-        var guard = noVigem ? null : Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine);
+        var options = cmd.Options;
+        var guard = options.NoVigem ? null : Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine);
         using var engine = new Engine(options, AppPaths.Default, CreateVirtualPad, guard);
         return launch == Launch.Headless ? RunHeadlessAsync(engine).GetAwaiter().GetResult() : RunWindow(engine);
     }
@@ -130,26 +110,33 @@ class Program
         return pad;
     }
 
-    /// <summary>No window: one status line per second until Ctrl+C.</summary>
+    /// <summary>No window: one status line per second until Ctrl+C, the console closing, or the pipe closing.</summary>
     static async Task<int> RunHeadlessAsync(Engine engine)
     {
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+        // Console closed, logoff, shutdown: Windows kills us when the handler returns, so restore HidHide here
+        var signals = new[] { PosixSignal.SIGHUP, PosixSignal.SIGTERM, PosixSignal.SIGQUIT }
+            .Select(sig => PosixSignalRegistration.Create(sig, _ => { cts.Cancel(); engine.Dispose(); }))
+            .ToList();
 
         var run = engine.RunAsync(cts.Token);
-        while (!cts.IsCancellationRequested)
+        await Headless.RunLoopAsync(() =>
         {
-            Console.WriteLine(StatusLine.Format(engine.Snapshot, DateTime.Now));
-            if (engine.Snapshot.Status == Status.DriverMissing)
-            {
-                Console.WriteLine(Drivers.ViGEmMissingMessage);
-                return Drivers.MissingDriverExitCode;
-            }
-            try { await Task.Delay(1000, cts.Token); }
-            catch (OperationCanceledException) { break; }
-        }
+            var s = engine.Snapshot;
+            if (s.Status == Status.DriverMissing) cts.Cancel(); // nothing can run; print the line, then the reason
+            return StatusLine.Format(s, DateTime.Now);
+        }, Headless.TryWriteStdout, TimeSpan.FromSeconds(1), cts.Token);
+
+        cts.Cancel(); // the pipe closed: stop everything
         await run;
         engine.Dispose();
+        foreach (var r in signals) r.Dispose();
+        if (engine.Snapshot.Status == Status.DriverMissing)
+        {
+            Headless.TryWriteStdout(Drivers.ViGEmMissingMessage);
+            return Drivers.MissingDriverExitCode;
+        }
         PrintValidation(engine);
         return 0;
     }

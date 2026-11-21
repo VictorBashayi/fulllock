@@ -31,12 +31,13 @@ public sealed class Engine : IDisposable
     private readonly Failsafe _failsafe = new();
     private readonly PbStore _pbStore;
     private readonly List<IDisposable> _disposables = new();
-    private readonly CancellationTokenSource _cts = new();
+    private readonly CancellationTokenSource _cts = new(); // never disposed: Dispose can race RunAsync linking to it
 
     private XInputController? _xinput;
     private TelemetryReceiver? _telemetry;
     private bool _driverMissing;
-    private bool _disposed;
+    private int _disposed;
+    private Task? _readerTask;
 
     // Written on the reader / receive threads, read by Snapshot
     private volatile Source _lastDriver = Source.None;
@@ -85,11 +86,7 @@ public sealed class Engine : IDisposable
         var token = linked.Token;
 
         _guard?.RestorePending();
-        _reader.OnConnected += path =>
-        {
-            _guard?.EnsureHidden(HidHidePaths.ToInstancePath(path));
-            _pipeline.OnConnected();
-        };
+        _reader.OnConnected += OnPadConnected;
         _reader.OnReport += OnPadReport;
         _receiver.OnPacketReceived += OnPhonePacket;
 
@@ -99,20 +96,34 @@ public sealed class Engine : IDisposable
             if (!_options.NoTelemetry) WireTelemetry(_telemetry);
         }
 
-        _disposables.Add(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
-        _disposables.Add(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
+        Track(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
+        Track(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
 
+        _readerTask = _reader.RunAsync(token);
         var tasks = new List<Task>
         {
             _receiver.RunAsync(token),
             new DiscoveryBeacon(_options.Port).RunAsync(token),
-            _reader.RunAsync(token),
+            _readerTask,
         };
         if (_telemetry != null) tasks.Add(_telemetry.RunAsync(token));
         if (_options.RadioDemo) tasks.Add(RadioDemoAsync(token));
 
         try { await Task.WhenAll(tasks).ConfigureAwait(false); }
         catch (OperationCanceledException) { }
+    }
+
+    // Reader thread: a pad was opened
+    internal void OnPadConnected(string hidPath)
+    {
+        if (Volatile.Read(ref _disposed) == 1) return; // shutting down: Restore has run or is about to
+        _guard?.EnsureHidden(HidHidePaths.ToInstancePath(hidPath));
+        _pipeline.OnConnected();
+    }
+
+    internal void Track(IDisposable d)
+    {
+        lock (_disposables) _disposables.Add(d);
     }
 
     public Snapshot Snapshot
@@ -216,7 +227,7 @@ public sealed class Engine : IDisposable
         var radio = new RadioSender(_receiver);
         // Every call (and any engineer error) also goes to a log file for reviewing the race
         var callLogWriter = new StreamWriter(_paths.LogFile("engineer_log", "txt"), append: false);
-        _disposables.Add(callLogWriter);
+        Track(callLogWriter);
         var callLog = new CallLog(callLogWriter);
         var engineer = new EngineerService(new EngineerThresholds(),
             call => { radio.Send(call); callLog.Write(call); },
@@ -243,7 +254,7 @@ public sealed class Engine : IDisposable
         // because UDP can drop one. SendToPhone does nothing while no phone is connected.
         void SendPbs() => _receiver.SendToPhone(ControlPacket.WritePbList(_pbStore.List(PbStore.TimeTrialSession)));
         _pbStore.Changed += SendPbs;
-        _disposables.Add(new Timer(_ => SendPbs(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+        Track(new Timer(_ => SendPbs(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
         _radio = radio;
     }
 
@@ -275,16 +286,31 @@ public sealed class Engine : IDisposable
     /// <summary>Release the virtual pad, un-hide the DS4, close everything. Safe to call more than once.</summary>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        _cts.Cancel();
-        foreach (var d in _disposables) d.Dispose(); // timers first, so nothing re-submits
-        _xinput?.SubmitNeutral();
-        _guard?.Restore();
-        _xinput?.Dispose();
-        Correlation?.Dispose();
-        _telemetry?.Dispose();
-        _receiver.Dispose();
-        _cts.Dispose();
+        // Called from the UI thread, logoff and the crash handler: only the first call runs
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
+        try
+        {
+            _cts.Cancel();
+            // A pad opened right now would hide itself after Restore; let the reader thread finish first
+            try { _readerTask?.Wait(TimeSpan.FromSeconds(1)); } catch (AggregateException) { }
+            IDisposable[] tracked;
+            lock (_disposables) tracked = _disposables.ToArray();
+            foreach (var d in tracked) Quietly(d.Dispose); // timers first, so nothing re-submits
+            Quietly(() => _xinput?.SubmitNeutral());
+        }
+        finally
+        {
+            // The one step that must happen: never leave the real DS4 hidden from other apps
+            Quietly(() => _guard?.Restore());
+            Quietly(() => _xinput?.Dispose());
+            Quietly(() => Correlation?.Dispose());
+            Quietly(() => _telemetry?.Dispose());
+            Quietly(_receiver.Dispose);
+        }
+    }
+
+    private static void Quietly(Action a)
+    {
+        try { a(); } catch (Exception) { /* shutting down: the rest must still run */ }
     }
 }

@@ -46,9 +46,10 @@ public sealed record Snapshot(
             _ => Source.Phone,
         };
 
-        // Calibrating and SignalLost need action now; a warning waits until they pass
-        string? warning = status is Status.Calibrating or Status.SignalLost ? null
-            : i.LastingWarning ?? (i.OneOffAge < OneOffLifetime ? i.OneOffWarning : null);
+        // Calibrating and SignalLost need action now; a warning waits until they pass.
+        // A fresh one-off beats a lasting warning for its 10 s, or "Install HidHide" would hide every failed save.
+        string? oneOff = i.OneOffAge < OneOffLifetime ? i.OneOffWarning : null;
+        string? warning = status is Status.Calibrating or Status.SignalLost ? null : oneOff ?? i.LastingWarning;
 
         bool live = status is Status.Pad or Status.Phone;
         return new Snapshot(status, rows, warning,
