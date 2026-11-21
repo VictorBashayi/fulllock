@@ -12,8 +12,12 @@ namespace F1Controller;
 [SupportedOSPlatform("windows")]
 class Program
 {
-    static async Task<int> Main(string[] args)
+    [STAThread] // WPF needs an STA main thread, so Main can't be async
+    static int Main(string[] args)
     {
+        var launch = LaunchMode.Detect();
+        if (launch == Launch.Window) LaunchMode.AttachParentConsole(); // started from a terminal: print there
+
         int port = 5555;
         bool validate = false, logTransport = false, noVigem = false, noTelemetry = false, radioDemo = false;
         bool hidHideCleanup = false, newCode = false;
@@ -68,11 +72,36 @@ class Program
         try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; }
         catch (Exception) { /* runs fine without it */ }
 
+        using var instance = new SingleInstance("FullLock");
+        if (!instance.IsFirst)
+        {
+            if (launch == Launch.Headless) { Console.WriteLine("FullLock is already running"); return 3; }
+            FocusRunningCopy();
+            return 0;
+        }
+
         var options = new EngineOptions(port, noVigem, noTelemetry, validate, logTransport, radioDemo);
         var guard = noVigem ? null : Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine);
         using var engine = new Engine(options, AppPaths.Default, CreateVirtualPad, guard);
-        return await RunHeadlessAsync(engine);
+        return RunHeadlessAsync(engine).GetAwaiter().GetResult();
     }
+
+    /// <summary>Bring the first FullLock's window forward. By process, not window title: a folder window named "FullLock" would match a title.</summary>
+    static void FocusRunningCopy()
+    {
+        int self = Environment.ProcessId;
+        foreach (var p in Process.GetProcessesByName("FullLock"))
+        {
+            if (p.Id == self || p.MainWindowHandle == IntPtr.Zero) continue;
+            ShowWindow(p.MainWindowHandle, SwRestore);
+            SetForegroundWindow(p.MainWindowHandle);
+            return;
+        }
+    }
+
+    const int SwRestore = 9;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
     /// <summary>The virtual Xbox 360 pad; throws when ViGEmBus is missing or won't start.</summary>
     internal static XInputController CreateVirtualPad()
