@@ -30,7 +30,7 @@ SolidCompression=yes
 CloseApplications=yes
 
 [Tasks]
-Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "hidhide"; Description: "Install HidHide (recommended for DualShock 4 users — stops games seeing the pad twice)"; Flags: unchecked; Check: not HidHideInstalled
 
 [Files]
@@ -41,12 +41,17 @@ Source: "THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "deps\ViGEmBus_Setup.exe"; Flags: dontcopy
 Source: "deps\HidHide_Setup.exe"; Flags: dontcopy
 
+[InstallDelete]
+; v1.1 and older had one shortcut per mode; FullLock detects the mode now
+Type: files; Name: "{group}\FullLock (Phone).lnk"
+Type: files; Name: "{group}\FullLock (DS4 pad).lnk"
+Type: files; Name: "{autodesktop}\FullLock (Phone).lnk"
+Type: files; Name: "{autodesktop}\FullLock (DS4 pad).lnk"
+
 [Icons]
-Name: "{group}\FullLock (Phone)"; Filename: "{app}\FullLock.exe"; WorkingDir: "{app}"
-Name: "{group}\FullLock (DS4 pad)"; Filename: "{app}\FullLock.exe"; Parameters: "--ds4"; WorkingDir: "{app}"
+Name: "{group}\FullLock"; Filename: "{app}\FullLock.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall FullLock"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\FullLock (Phone)"; Filename: "{app}\FullLock.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{autodesktop}\FullLock (DS4 pad)"; Filename: "{app}\FullLock.exe"; Parameters: "--ds4"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\FullLock"; Filename: "{app}\FullLock.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 ; Phone mode listens on UDP; allow it on Private networks only (never on public Wi-Fi)

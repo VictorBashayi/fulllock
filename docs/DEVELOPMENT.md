@@ -208,7 +208,8 @@ cd android
 # Windows receiver (all phases 1, 3, 4)
 cd windows-receiver
 dotnet build
-dotnet run --project F1Controller -- --port 5555   # add --ds4 for DualShock 4 mode, --help for all flags
+dotnet run --project F1Controller                    # opens the window; the DS4 or phone is detected
+dotnet run --project F1Controller -- --no-vigem | Out-Host   # piped: no window, one status line per second (agents)
 ```
 
 ## Releases

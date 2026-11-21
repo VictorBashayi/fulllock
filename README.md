@@ -37,9 +37,13 @@ You can check the download against `SHA256SUMS.txt` on the release page. A porta
 
 ## Quick start
 
+Open **FullLock** from the Start menu. It drives with a DualShock 4 when one is plugged in, and with the phone otherwise.
+
+<img src="docs/window.png" alt="The FullLock window: status, steering, throttle and brake" width="286">
+
 ### Phone
 
-1. On the PC, open **FullLock (Phone)** from the Start menu.
+1. Open **FullLock** on the PC.
 2. Open the FullLock app on the phone and tap **Connect**. It finds the PC on your network automatically. You can also type the PC's IP under Settings.
 3. First time only: pair the phone (see [Pairing](#pairing)).
 4. Hold the phone level like a wheel and tap **Set Center (Calibrate)**.
@@ -48,23 +52,23 @@ You can check the download against `SHA256SUMS.txt` on the release page. A porta
 ### DualShock 4
 
 1. Close DS4Windows, Steam Input and any other pad mappers.
-2. Plug the pad in by USB and open **FullLock (DS4 pad)** from the Start menu.
-3. Hold the pad **flat and still for 1 second** while it calibrates. Then bank it left or right to steer.
-4. While FullLock is running, these keys tune the steering, and your settings are saved:
+2. Plug the pad in by USB and open **FullLock**.
+3. Hold the pad **flat and still for 1 second** while the window says **Hold still**. Then bank it left or right to steer.
+4. To tune the steering, click **Lock**, **Deadzone** or **Curve** and press ← → (or scroll). Your settings are saved.
 
-   | Keys | Setting |
-   |---|---|
-   | `[` `]` | steering lock: how far you bank for full lock |
-   | `-` `=` | centre deadzone |
-   | `,` `.` | response curve |
+   | Setting | What it does | Keys |
+   |---|---|---|
+   | Lock | how far you bank for full lock | `[` `]` |
+   | Deadzone | centre deadzone | `-` `=` |
+   | Curve | response curve | `,` `.` |
 
 ## Pairing
 
 Pairing stops other people on your Wi-Fi from driving your virtual pad. You do it once per phone.
 
-1. On first run the PC window shows a QR code and `Pair code: XXXX-XXXX-XX`.
+1. On first run the PC window shows a QR code and the pair code (`XXXX-XXXX-XX`).
 2. On the phone, the pairing dialog opens by itself when the PC is found. Tap **Scan QR** (the camera permission is asked only then), or type the code. Case and dashes don't matter, and I, L and O are read as 1, 1 and 0.
-3. After pairing, the QR hides. Press **P** in the PC window to show the code again, for example to pair another phone. Any number of phones can know the code, but only one drives at a time.
+3. After pairing, the window shows the code in its **Pair code** row. Click it to show the QR again, for example to pair another phone. Any number of phones can know the code, but only one drives at a time.
 
 To get a new code, open a Command Prompt and run:
 
@@ -74,7 +78,6 @@ To get a new code, open a Command Prompt and run:
 
 With the portable zip, run `FullLock.exe --new-code` from the unzipped folder instead. The new code takes effect the next time FullLock starts (a running FullLock keeps the old code), so close and reopen FullLock. Every phone then shows "PC's pair code changed — re-pair".
 
-"Rejected packets" in the PC window counts up briefly after a PC restart or a code change while the phone reconnects or re-pairs. Otherwise it means something else on the network is sending to FullLock.
 
 **Limitation:** traffic is authenticated (nobody else on the Wi-Fi can drive the pad or pretend to be your PC) but not encrypted, so someone on your Wi-Fi could read the telemetry and inputs.
 
@@ -103,8 +106,8 @@ Check the code on the PC window. This message also appears when the PC didn't an
 **Using `--port` other than 5555.**
 Setup's firewall rule only allows UDP 5555 and 20777 from the local subnet. Add your own firewall rule for the custom port.
 
-**"ViGEmBus is not installed".**
-Run setup again, or install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest), then restart the PC.
+**"ViGEmBus isn't installed".**
+Click **Install** in the window, or run setup again, or install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest), then restart the PC.
 
 **The steering jumps around or doesn't respond (DualShock 4).**
 Another pad tool, such as DS4Windows, Steam Input or JoyShockMapper, is also using the pad. Close it and restart FullLock.
