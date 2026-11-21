@@ -50,6 +50,13 @@ public sealed class PadSteering
         _biasCount++;
     }
 
+    /// <summary>Forget the measured bias before measuring a new one.</summary>
+    public void ResetBias()
+    {
+        _biasX = _biasY = _biasZ = 0;
+        _biasCount = 0;
+    }
+
     public void FinishBias()
     {
         if (_biasCount == 0) return;
