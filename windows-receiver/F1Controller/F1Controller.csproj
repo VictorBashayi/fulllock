@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <RootNamespace>F1Controller</RootNamespace>
     <AssemblyName>FullLock</AssemblyName>
     <Product>FullLock</Product>
@@ -18,6 +19,10 @@
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
     <InternalsVisibleTo Include="F1Controller.Tests" />
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>windows</_Parameter1></AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
   </ItemGroup>
 
 </Project>
