@@ -83,7 +83,24 @@ class Program
         var options = new EngineOptions(port, noVigem, noTelemetry, validate, logTransport, radioDemo);
         var guard = noVigem ? null : Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine);
         using var engine = new Engine(options, AppPaths.Default, CreateVirtualPad, guard);
-        return RunHeadlessAsync(engine).GetAwaiter().GetResult();
+        return launch == Launch.Headless ? RunHeadlessAsync(engine).GetAwaiter().GetResult() : RunWindow(engine);
+    }
+
+    /// <summary>The window owns the lifetime: closing it, logging off or crashing all release the pad and un-hide the DS4.</summary>
+    static int RunWindow(Engine engine)
+    {
+        using var cts = new CancellationTokenSource();
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
+        app.SessionEnding += (_, _) => engine.Dispose();
+        app.DispatcherUnhandledException += (_, _) => engine.Dispose();
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => engine.Dispose();
+
+        var run = Task.Run(() => engine.RunAsync(cts.Token));
+        app.Run(new UI.MainWindow(engine));
+        cts.Cancel();
+        engine.Dispose();
+        try { run.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { /* already shutting down */ }
+        return 0;
     }
 
     /// <summary>Bring the first FullLock's window forward. By process, not window title: a folder window named "FullLock" would match a title.</summary>

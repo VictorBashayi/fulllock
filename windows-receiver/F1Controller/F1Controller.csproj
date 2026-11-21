@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>UI/FullLock.ico</ApplicationIcon>
     <RootNamespace>F1Controller</RootNamespace>
     <AssemblyName>FullLock</AssemblyName>
     <Product>FullLock</Product>
@@ -23,6 +24,7 @@
 
   <ItemGroup>
     <Using Include="System.IO" />
+    <Resource Include="UI/FullLock.ico" />
   </ItemGroup>
 
 </Project>
