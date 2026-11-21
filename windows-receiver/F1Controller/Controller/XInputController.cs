@@ -42,7 +42,6 @@ public sealed class XInputController : IDisposable
     {
         _controller.Connect();
         IsConnected = true;
-        Console.WriteLine("[ViGEm] Virtual Xbox 360 controller connected.");
     }
 
     /// <summary>
@@ -122,7 +121,6 @@ public sealed class XInputController : IDisposable
         {
             _controller.Disconnect();
             IsConnected = false;
-            Console.WriteLine("[ViGEm] Virtual controller disconnected.");
         }
     }
 

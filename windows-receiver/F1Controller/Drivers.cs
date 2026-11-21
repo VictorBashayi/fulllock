@@ -26,21 +26,10 @@ public static class Drivers
     public static bool ViGEmBusInstalled => IsServiceInstalled("ViGEmBus");
     public static bool HidHideInstalled => IsServiceInstalled("HidHide");
 
-    /// <summary>
-    /// Explain the missing ViGEmBus driver, open its download page and (when a person is
-    /// watching) wait for a key so a double-clicked window doesn't vanish. Returns the exit code.
-    /// </summary>
-    public static int ReportViGEmMissing(bool interactive, string? detail = null)
+    /// <summary>Open the ViGEmBus download page in the browser.</summary>
+    public static void OpenViGEmBusPage()
     {
-        if (detail != null) Console.WriteLine($"[ViGEm] {detail}");
-        Console.WriteLine(ViGEmMissingMessage);
-        if (interactive)
-        {
-            try { Process.Start(new ProcessStartInfo(ViGEmBusUrl) { UseShellExecute = true }); }
-            catch (Exception) { /* no browser: the link is printed above */ }
-            Console.WriteLine("Press any key to exit.");
-            try { Console.ReadKey(intercept: true); } catch (InvalidOperationException) { }
-        }
-        return MissingDriverExitCode;
+        try { Process.Start(new ProcessStartInfo(ViGEmBusUrl) { UseShellExecute = true }); }
+        catch (Exception) { /* no browser: nothing more to do */ }
     }
 }
