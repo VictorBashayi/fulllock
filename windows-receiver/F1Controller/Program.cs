@@ -149,11 +149,12 @@ class Program
         CorrelationLogger? correlation = null;
         TelemetryReceiver? telemetry = null;
         var pbStore = new PbStore(AppPaths.Default.PbFile);
+        var lapHistory = new LapHistory(AppPaths.Default.LapsFile, pbStore);
 
         if (validate)
             correlation = new CorrelationLogger();
         if (validate || !noTelemetry)
-            telemetry = new TelemetryReceiver(20777, pbStore);
+            telemetry = new TelemetryReceiver(20777, pbStore, lapHistory);
 
         var disposables = new List<IDisposable>();
 
@@ -192,7 +193,14 @@ class Program
             // because UDP can drop one. SendToPhone does nothing while no phone is connected.
             void SendPbs() => receiver.SendToPhone(ControlPacket.WritePbList(pbStore.List(PbStore.TimeTrialSession)));
             pbStore.Changed += SendPbs;
-            disposables.Add(new Timer(_ => SendPbs(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+            // Lap lists work the same way: one packet per track, the changed track right after a lap.
+            void SendLapLists()
+            {
+                foreach (var t in lapHistory.All())
+                    receiver.SendToPhone(ControlPacket.WriteLapList(t));
+            }
+            lapHistory.Changed += id => receiver.SendToPhone(ControlPacket.WriteLapList(lapHistory.Get(id)));
+            disposables.Add(new Timer(_ => { SendPbs(); SendLapLists(); }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
         }
 
         // Wire packet reception to ViGEm submission
