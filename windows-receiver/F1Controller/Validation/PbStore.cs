@@ -54,6 +54,12 @@ public sealed class PbStore
         lock (_lock) return _pbs.TryGetValue(Key(trackId, sessionType, wet), out var e) ? e.Ms : 0;
     }
 
+    /// <summary>Date ("yyyy-MM-dd") of the stored PB, null = none.</summary>
+    public string? DateOf(sbyte trackId, byte sessionType, bool wet)
+    {
+        lock (_lock) return _pbs.TryGetValue(Key(trackId, sessionType, wet), out var e) ? e.Date : null;
+    }
+
     /// <summary>True if lapMs is a new PB (stored and saved). Unknown track or zero time: false.</summary>
     public bool TryRecord(sbyte trackId, byte sessionType, bool wet, uint lapMs, ushort s1 = 0, ushort s2 = 0)
     {
