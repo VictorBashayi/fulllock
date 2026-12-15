@@ -1,16 +1,23 @@
 package com.f1controller.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.f1controller.network.LapEntry
@@ -21,8 +28,14 @@ import com.f1controller.ui.formatSplit
 import com.f1controller.ui.s2Split
 import com.f1controller.ui.theme.Condensed
 import com.f1controller.ui.theme.Palette
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Top 10 Time Trial laps per track: track rail on the left, the chosen track's dry and wet laps on the right. */
+/** F1's "fastest" colour: best lap and best sector splits in the list. */
+private val Purple = Color(0xFFA855F7)
+private val ShortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/** Top 10 Time Trial laps per track: track rail on the left, the chosen track's laps as a table on the right. */
 @Composable
 fun RowScope.LapTimesPage(transport: UdpTransport) {
     val laps by transport.laps.collectAsState()
@@ -32,39 +45,111 @@ fun RowScope.LapTimesPage(transport: UdpTransport) {
     val shown = picked?.takeIf { it in order } ?: order.firstOrNull()
     val track = shown?.let { laps[it] }
 
-    SettingsGroup(Modifier.width(150.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-        for (id in order) {
-            val on = id == shown
-            Text(
-                TrackNames.short(id), fontFamily = Condensed, fontSize = 15.sp,
-                color = if (on) Palette.Cyan else Palette.Text,
-                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .wrapContentHeight(Alignment.CenterVertically).clickable { picked = id },
-            )
-        }
+    Column(
+        Modifier.width(124.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        for (id in order) TrackItem(TrackNames.short(id), id == shown) { picked = id }
     }
-    SettingsGroup(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-        if (track == null || (track.dry.isEmpty() && track.wet.isEmpty())) {
+
+    SettingsGroup(Modifier.weight(1f).fillMaxHeight()) {
+        var wetPicked by rememberSaveable(shown) { mutableStateOf(false) }
+        val hasWet = track?.wet?.isNotEmpty() == true
+        val wet = wetPicked && hasWet
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(shown?.let { TrackNames.short(it).uppercase() } ?: "LAP TIMES", fontFamily = Condensed,
+                fontSize = 20.sp, color = Palette.Text, modifier = Modifier.weight(1f))
+            if (hasWet) PaletteChips(listOf("DRY", "WET"), if (wet) 1 else 0) { wetPicked = it == 1 }
+        }
+        val list = if (wet) track!!.wet else track?.dry.orEmpty()
+        if (list.isEmpty()) {
             Text("No Time Trial laps yet", fontFamily = Condensed, fontSize = 16.sp, color = Palette.TextDim,
                 modifier = Modifier.padding(vertical = 12.dp))
-        } else {
-            LapSection("DRY", track.dry)
-            LapSection("WET", track.wet)
+            return@SettingsGroup
+        }
+        HeaderRow()
+        HorizontalDivider(color = Palette.PanelBorder, thickness = 1.dp)
+        val best = list.first().ms
+        val bestS1 = list.filter { it.s1 > 0 }.minOfOrNull { it.s1 }
+        val bestS2 = list.filter { it.s1 > 0 && it.s2 > 0 }.minOfOrNull { it.s1 + it.s2 }
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            list.forEachIndexed { i, lap ->
+                LapRow(i + 1, lap, best, lap.s1 > 0 && lap.s1 == bestS1,
+                    lap.s1 > 0 && lap.s2 > 0 && lap.s1 + lap.s2 == bestS2)
+                if (i < list.lastIndex) HorizontalDivider(color = Palette.PanelBorder.copy(alpha = 0.5f), thickness = 1.dp)
+            }
         }
     }
 }
 
+/** Same look as the Settings page list: the chosen track sits in a rounded panel. */
 @Composable
-private fun LapSection(title: String, laps: List<LapEntry>) {
-    if (laps.isEmpty()) return
-    Text(title, fontFamily = Condensed, fontSize = 13.sp, color = Palette.TextDim,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-    laps.forEachIndexed { i, lap ->
-        Text(
-            "%2d  %s  S1 %s  S2 %s  %s".format(i + 1, formatLap(lap.ms), formatSplit(lap.s1.toLong()), s2Split(lap.s1, lap.s2), lap.date),
-            fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Palette.Text, maxLines = 1,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+private fun TrackItem(name: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        name, fontSize = 15.sp,
+        color = if (selected) Palette.Cyan else Palette.TextDim,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .then(if (selected) Modifier.background(Palette.Panel, shape).border(1.dp, Palette.PanelBorder, shape) else Modifier)
+            .clickable(onClick = onClick)
+            .wrapContentHeight(Alignment.CenterVertically)
+            .padding(horizontal = 14.dp),
+    )
+}
+
+// Column widths shared by the header and the rows; LAP takes the rest.
+private val PosW = 22.dp
+private val GapW = 60.dp
+private val SplitW = 66.dp
+private val DateW = 58.dp
+
+@Composable
+private fun HeaderRow() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Head("#", PosW, TextAlign.Start)
+        Text("LAP", fontFamily = Condensed, fontSize = 12.sp, letterSpacing = 2.sp, color = Palette.TextDim,
+            modifier = Modifier.weight(1f))
+        Head("GAP", GapW)
+        Head("S1", SplitW)
+        Head("S2", SplitW)
+        Head("DATE", DateW)
     }
 }
+
+@Composable
+private fun Head(text: String, width: Dp, align: TextAlign = TextAlign.End) =
+    Text(text, fontFamily = Condensed, fontSize = 12.sp, letterSpacing = 2.sp, color = Palette.TextDim,
+        textAlign = align, modifier = Modifier.width(width))
+
+@Composable
+private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2: Boolean) {
+    val first = pos == 1
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .then(if (first) Modifier.background(Purple.copy(alpha = 0.10f), RoundedCornerShape(8.dp)) else Modifier),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Cell("$pos", PosW, if (first) Purple else Palette.TextDim, TextAlign.Start)
+        Text(formatLap(lap.ms), fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1, softWrap = false,
+            fontWeight = if (first) FontWeight.Bold else FontWeight.Normal,
+            color = if (first) Purple else Palette.Text, modifier = Modifier.weight(1f))
+        Cell(if (first) "—" else "+%.3f".format((lap.ms - best) / 1000.0), GapW,
+            if (first) Palette.TextDim else Palette.Yellow)
+        Cell(if (lap.s1 > 0) formatSplit(lap.s1.toLong()) else "—", SplitW, if (bestS1) Purple else Palette.Text)
+        Cell(s2Split(lap.s1, lap.s2), SplitW, if (bestS2) Purple else Palette.Text)
+        Cell(lap.date.format(ShortDate), DateW, Palette.TextDim)
+    }
+}
+
+@Composable
+private fun Cell(text: String, width: Dp, color: Color, align: TextAlign = TextAlign.End) =
+    Text(text, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = color, maxLines = 1,
+        textAlign = align, modifier = Modifier.width(width))
