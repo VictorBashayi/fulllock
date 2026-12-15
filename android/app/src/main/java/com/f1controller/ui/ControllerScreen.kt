@@ -152,9 +152,9 @@ fun ControllerScreen(
             modifier = Modifier.fillMaxWidth().weight(0.27f),
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Row(Modifier.weight(0.34f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 GearButton(up = false, BTN_GEAR_DOWN, buttonMask, onButton, Modifier.weight(1.35f))
-                PanelButton(BTN_ERS, buttonMask, onButton, Modifier.weight(1f).fillMaxHeight()) { pressed ->
+                PanelButton(BTN_ERS, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight()) { pressed ->
                     val g = game
                     val overtake = g?.ersMode == 3
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -169,7 +169,7 @@ fun ControllerScreen(
                 }
             }
             Column(
-                Modifier.weight(0.32f).fillMaxHeight(),
+                Modifier.weight(0.28f).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -179,8 +179,8 @@ fun ControllerScreen(
                 }
                 race?.let { InfoStrip(it) }
             }
-            Row(Modifier.weight(0.34f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DrsButton(game, buttonMask, onButton, Modifier.weight(1f).fillMaxHeight())
+            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DrsButton(game, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight())
                 GearButton(up = true, BTN_GEAR_UP, buttonMask, onButton, Modifier.weight(1.35f))
             }
         }
