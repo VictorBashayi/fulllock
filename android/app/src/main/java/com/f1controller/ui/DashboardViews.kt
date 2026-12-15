@@ -1,5 +1,8 @@
 package com.f1controller.ui
 
+import com.f1controller.ui.theme.Condensed
+import com.f1controller.ui.theme.Palette
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -113,7 +116,7 @@ private fun PbLapRow(label: String, ms: Long, s1: Int, s2: Int) {
     Column {
         TimingRow(label, formatLap(ms))
         val sectors = if (ms > 0 && s1 > 0 && s2 > 0)
-            "S1 %.1f  S2 %.1f  S3 %.1f".format(s1 / 1000f, s2 / 1000f, (ms - s1 - s2) / 1000f)
+            "S1 ${formatSplit(s1.toLong())}  S2 ${s2Split(s1, s2)}  S3 %.1f".format((ms - s1 - s2) / 1000f)
         else "S1 —  S2 —  S3 —"
         Text(sectors, fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
     }
@@ -140,7 +143,7 @@ internal fun TimingView(race: UdpTransport.RaceState?) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectorBar("S1", race.s1Ms, race.s1Status, Modifier.weight(1f))
-                SectorBar("S2", race.s2Ms, race.s2Status, Modifier.weight(1f))
+                SectorBar("S2", race.s2Ms, race.s2Status, Modifier.weight(1f), label = "S2 ${s2Split(race.s1Ms, race.s2Ms)}")
                 SectorBar("S3", 0, 0, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth()) {
@@ -170,7 +173,10 @@ internal fun TimingView(race: UdpTransport.RaceState?) {
 }
 
 @Composable
-private fun SectorBar(name: String, ms: Int, status: Int, modifier: Modifier) {
+private fun SectorBar(
+    name: String, ms: Int, status: Int, modifier: Modifier,
+    label: String = if (ms > 0) "$name %.3f".format(ms / 1000f) else "$name —"
+) {
     val color = when (status) {
         3 -> Purple
         2 -> Palette.Green
@@ -179,7 +185,7 @@ private fun SectorBar(name: String, ms: Int, status: Int, modifier: Modifier) {
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(color))
-        Text(if (ms > 0) "$name %.3f".format(ms / 1000f) else "$name —",
+        Text(label,
             fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
     }
 }
@@ -226,14 +232,6 @@ private fun Waiting() {
 }
 
 // ---- Formatting ----
-
-/** 91902 → "1:31.902"; 0 → "—" */
-private fun formatLap(ms: Long): String {
-    if (ms <= 0) return "—"
-    val min = ms / 60000
-    val sec = (ms % 60000) / 1000.0
-    return if (min > 0) "%d:%06.3f".format(min, sec) else "%.3f".format(sec)
-}
 
 /** 214 → "+0.214" */
 private fun formatDelta(ms: Int) = (if (ms < 0) "−" else "+") + "%.3f".format(abs(ms) / 1000f)

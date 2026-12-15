@@ -55,6 +55,20 @@ import com.f1controller.network.shouldSwitchServer
 import com.f1controller.sensor.SensorLogger
 import com.f1controller.ui.*
 import com.f1controller.ui.theme.F1ControllerTheme
+import com.f1controller.ui.settings.SettingsPage
+import com.f1controller.ui.settings.startPage
+import com.f1controller.ui.settings.AboutPage
+import com.f1controller.ui.settings.shouldAutoOpenPairing
+import com.f1controller.ui.settings.shouldShowWalkthrough
+import com.f1controller.ui.settings.ConnectionPage
+import com.f1controller.ui.settings.AdvancedPage
+import com.f1controller.ui.settings.SettingsScreen
+import com.f1controller.ui.settings.SteeringPage
+import com.f1controller.ui.settings.EngineerPage
+import com.f1controller.ui.settings.PedalsPage
+import com.f1controller.ui.settings.LayoutPage
+import com.f1controller.ui.settings.LapTimesPage
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Main entry point for F1 Phone Controller.
@@ -109,6 +123,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var lastSwitchNs = 0L
     private var attemptUntilMs = 0L          // pairingAttempt stays true until this (3 s after a failed pair)
     private var sheetAutoOpened = false
+    private var walkthroughShowing by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +146,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         loadSettings()
         pairingStore = PairingStore(this)
         transport.auth = pairingStore.key()?.let(::PacketAuth) // null on any keystore trouble = unpaired
+        decideWalkthrough()
         // Persist only the address a session actually got a valid pong from
         lifecycleScope.launch { transport.connectedServer.collect { it?.let(::saveServer) } }
         transport.engineerLevel = { engineerSettings.level }
@@ -159,6 +175,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     computePairingStatus = ::computePairingStatus,
                     onPairSubmit = ::submitPairing,
                     onForgetPc = ::forgetPc,
+                    walkthroughShowing = walkthroughShowing,
+                    onWalkthroughDone = ::markWalkthroughSeen,
+                    onShowWalkthrough = { walkthroughShowing = true },
+                    versionName = packageManager.getPackageInfo(packageName, 0).versionName ?: "",
                 )
             }
         }
@@ -215,6 +235,22 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
+    // ---- First launch ----
+
+    private fun decideWalkthrough() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val seen = if (prefs.contains(PREF_WALKTHROUGH_SEEN)) prefs.getBoolean(PREF_WALKTHROUGH_SEEN, false) else null
+        val hasSavedSettings = prefs.contains("lock_angle") || prefs.contains("auto_connect")
+        walkthroughShowing = shouldShowWalkthrough(seen, pairingStore.isPaired, hasSavedSettings)
+        // Decide once: upgrades are marked seen, a first run is marked unseen until Done/Skip
+        if (seen == null) prefs.edit().putBoolean(PREF_WALKTHROUGH_SEEN, !walkthroughShowing).apply()
+    }
+
+    private fun markWalkthroughSeen() {
+        walkthroughShowing = false
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(PREF_WALKTHROUGH_SEEN, true).apply()
+    }
+
     // ---- Pairing ----
 
     private fun ageMs(ns: Long): Long? = if (ns == 0L) null else (System.nanoTime() - ns) / 1_000_000
@@ -224,7 +260,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         val attempt = pairingUi.busy || System.currentTimeMillis() < attemptUntilMs
         // During/after a failed attempt there is no stored key, but the mismatch rule needs one
         val s = pairingStatus(transport.auth != null || attempt, attempt, ageMs(lastBeaconNs), ageMs(transport.lastValidPongNs), ageMs(transport.connectStartNs))
-        if (s == PairingStatus.NEEDS_PAIRING && !sheetAutoOpened) { sheetAutoOpened = true; pairingUi.sheetOpen = true }
+        if (shouldAutoOpenPairing(s, sheetAutoOpened, walkthroughShowing)) { sheetAutoOpened = true; pairingUi.sheetOpen = true }
         return s
     }
 
@@ -281,6 +317,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         steeringProcessor.curve = prefs.getFloat("curve", steeringProcessor.curve)
         pedalSettings.brakeAsButton = prefs.getBoolean("brake_as_button", pedalSettings.brakeAsButton)
         pedalSettings.throttleAsButton = prefs.getBoolean("throttle_as_button", pedalSettings.throttleAsButton)
+        pedalSettings.swapPedals = prefs.getBoolean("swap_pedals", pedalSettings.swapPedals)
         engineerSettings.level = prefs.getInt("engineer_level", engineerSettings.level)
         engineerSettings.voice = prefs.getBoolean("engineer_voice", engineerSettings.voice)
         engineerSettings.vibrate = prefs.getBoolean("engineer_vibrate", engineerSettings.vibrate)
@@ -316,6 +353,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             .putFloat("curve", steeringProcessor.curve)
             .putBoolean("brake_as_button", pedalSettings.brakeAsButton)
             .putBoolean("throttle_as_button", pedalSettings.throttleAsButton)
+            .putBoolean("swap_pedals", pedalSettings.swapPedals)
             .putInt("engineer_level", engineerSettings.level)
             .putBoolean("engineer_voice", engineerSettings.voice)
             .putBoolean("engineer_vibrate", engineerSettings.vibrate)
@@ -386,17 +424,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     companion object {
         const val PREFS_NAME = "f1controller"
+        private const val PREF_WALKTHROUGH_SEEN = "walkthrough_seen"
         private const val SWITCH_COOLDOWN_NS = 3_000_000_000L
     }
 }
 
 // ---- Navigation ----
-
-enum class NavTab(val route: String, val label: String, val icon: ImageVector) {
-    CONTROLLER("controller", "Controller", Icons.Default.SportsEsports),
-    LOGGER("logger", "IMU Logger", Icons.Default.DataUsage),
-    SETTINGS("settings", "Settings", Icons.Default.Settings),
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -412,7 +445,16 @@ fun F1ControllerApp(
     computePairingStatus: () -> PairingStatus,
     onPairSubmit: (String) -> Unit,
     onForgetPc: () -> Unit,
+    walkthroughShowing: Boolean,
+    onWalkthroughDone: () -> Unit,
+    onShowWalkthrough: () -> Unit,
+    versionName: String,
 ) {
+    if (walkthroughShowing) {
+        // Drawn instead of the app; the pairing sheet waits for it (shouldAutoOpenPairing)
+        Walkthrough(onDone = onWalkthroughDone)
+        return
+    }
     LaunchedEffect(Unit) {
         while (true) { pairingUi.status = computePairingStatus(); delay(250) }
     }
@@ -438,70 +480,53 @@ fun F1ControllerApp(
     val openSheet = { pairingUi.error = null; pairingUi.sheetOpen = true }
     val navController = rememberNavController()
     val radioCall by engineerRadio.current.collectAsState()
-    val currentBackStack by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStack?.destination?.route
+    // Hoisted above the NavHost so a trip to the IMU logger comes back to the same page
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val paired = transport.auth != null // the status says LOOKING, not NEEDS_PAIRING, while the PC is away
 
-    fun navigateTo(route: String) {
-        if (currentRoute != route) {
-            navController.navigate(route) {
-                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+    NavHost(navController = navController, startDestination = ROUTE_CONTROLLER) {
+        composable(ROUTE_CONTROLLER) {
+            ControllerScreen(
+                transport = transport,
+                onSteeringAngleDisplay = { steeringProcessor.currentAngleDeg },
+                lockAngleDeg = { steeringProcessor.lockAngleDeg },
+                pedalSettings = pedalSettings,
+                radioCall = radioCall,
+                onOpenSettings = {
+                    settingsPage = startPage(paired, settingsPage)
+                    navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+                },
+                pairingStatus = pairingUi.status,
+                onRepair = openSheet,
+            )
         }
-    }
-
-    Scaffold(
-        bottomBar = {
-            // The controller screen is full-screen; it has its own settings button
-            if (currentRoute != NavTab.CONTROLLER.route) NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
-            ) {
-                NavTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentRoute == tab.route,
-                        onClick = { navigateTo(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label, fontSize = 11.sp) },
-                    )
-                }
-            }
+        composable(ROUTE_LOGGER) {
+            LoggerScreen(sensorLogger = sensorLogger)
         }
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = NavTab.CONTROLLER.route,
-            modifier = Modifier.padding(padding)
-        ) {
-            composable(NavTab.CONTROLLER.route) {
-                ControllerScreen(
-                    transport = transport,
-                    onSteeringAngleDisplay = { steeringProcessor.currentAngleDeg },
-                    lockAngleDeg = { steeringProcessor.lockAngleDeg },
-                    pedalSettings = pedalSettings,
-                    radioCall = radioCall,
-                    onOpenSettings = { navigateTo(NavTab.SETTINGS.route) },
-                    pairingStatus = pairingUi.status,
-                    onRepair = openSheet,
-                )
-            }
-            composable(NavTab.LOGGER.route) {
-                LoggerScreen(sensorLogger = sensorLogger)
-            }
-            composable(NavTab.SETTINGS.route) {
-                SettingsScreen(
-                    transport = transport,
-                    steeringProcessor = steeringProcessor,
-                    pedalSettings = pedalSettings,
-                    engineerSettings = engineerSettings,
-                    engineerRadio = engineerRadio,
-                    discovery = discovery,
-                    pairingStatus = pairingUi.status,
-                    onRepair = openSheet,
-                    onForget = onForgetPc,
-                )
-            }
+        composable(ROUTE_SETTINGS) {
+            val page = settingsPage ?: startPage(paired, null)
+            SettingsScreen(
+                page = page,
+                onPage = { settingsPage = it },
+                pageContent = { p ->
+                    when (p) {
+                        SettingsPage.CONNECTION -> ConnectionPage(transport, discovery, pairingUi.status, openSheet, onForgetPc)
+                        SettingsPage.ADVANCED -> AdvancedPage(transport, discovery, steeringProcessor) {
+                            navController.navigate(ROUTE_LOGGER)
+                        }
+                        SettingsPage.PEDALS -> PedalsPage(pedalSettings)
+                        SettingsPage.LAYOUT -> LayoutPage(pedalSettings)
+                        SettingsPage.STEERING -> SteeringPage(steeringProcessor)
+                        SettingsPage.ENGINEER -> EngineerPage(engineerSettings, engineerRadio)
+                        SettingsPage.LAP_TIMES -> LapTimesPage(transport)
+                        SettingsPage.ABOUT -> AboutPage(versionName, onShowWalkthrough)
+                    }
+                },
+            )
         }
     }
 }
+
+private const val ROUTE_CONTROLLER = "controller"
+private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_LOGGER = "logger"

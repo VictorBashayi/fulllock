@@ -1,5 +1,10 @@
 package com.f1controller.ui
 
+import com.f1controller.ui.theme.Condensed
+import com.f1controller.ui.theme.Palette
+import com.f1controller.ui.settings.Pedal
+import com.f1controller.ui.settings.pedalSlots
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,24 +72,6 @@ import kotlin.math.sin
  *   0x1000 = A             0x2000 = B
  *   0x4000 = X             0x8000 = Y
  */
-
-internal object Palette {
-    val BgCenter = Color(0xFF10232B)
-    val BgEdge = Color(0xFF090F14)
-    val Panel = Color(0xFF111B24)
-    val PanelBorder = Color(0xFF243441)
-    val Text = Color(0xFFE6EDF2)
-    val TextDim = Color(0xFF8A99A6)
-    val Cyan = Color(0xFF22D3EE)
-    val Red = Color(0xFFF26B6B)
-    val Green = Color(0xFF3DDC84)
-    val Yellow = Color(0xFFF2C94C)
-    val Blue = Color(0xFF5B7BF0)
-}
-
-internal val Condensed = FontFamily(
-    android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-)
 
 private const val BTN_DPAD_UP = 0x0001
 private const val BTN_DPAD_DOWN = 0x0002
@@ -165,9 +152,9 @@ fun ControllerScreen(
             modifier = Modifier.fillMaxWidth().weight(0.27f),
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Row(Modifier.weight(0.34f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 GearButton(up = false, BTN_GEAR_DOWN, buttonMask, onButton, Modifier.weight(1.35f))
-                PanelButton(BTN_ERS, buttonMask, onButton, Modifier.weight(1f).fillMaxHeight()) { pressed ->
+                PanelButton(BTN_ERS, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight()) { pressed ->
                     val g = game
                     val overtake = g?.ersMode == 3
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -182,7 +169,7 @@ fun ControllerScreen(
                 }
             }
             Column(
-                Modifier.weight(0.32f).fillMaxHeight(),
+                Modifier.weight(0.28f).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -192,19 +179,22 @@ fun ControllerScreen(
                 }
                 race?.let { InfoStrip(it) }
             }
-            Row(Modifier.weight(0.34f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DrsButton(game, buttonMask, onButton, Modifier.weight(1f).fillMaxHeight())
+            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DrsButton(game, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight())
                 GearButton(up = true, BTN_GEAR_UP, buttonMask, onButton, Modifier.weight(1.35f))
             }
         }
 
-        // ---- Main row ----
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(0.73f),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            VerticalPedal(
+        // Swap sides mirrors only the pedals; each keeps its own colour, label and transport field
+        val slots = pedalSlots(pedalSettings.swapPedals)
+        LaunchedEffect(pedalSettings.swapPedals) {
+            // A pedal held across a swap would otherwise stay pressed
+            brakeVal = 0f; throttleVal = 0f
+            transport.brake = 0; transport.throttle = 0
+        }
+        @Composable
+        fun RowScope.PedalSlot(pedal: Pedal) = when (pedal) {
+            Pedal.BRAKE -> VerticalPedal(
                 label = "BRAKE",
                 value = brakeVal,
                 onValueChanged = {
@@ -215,6 +205,26 @@ fun ControllerScreen(
                 asButton = pedalSettings.brakeAsButton,
                 modifier = Modifier.weight(0.14f).fillMaxHeight(PEDAL_HEIGHT).align(Alignment.Bottom)
             )
+            Pedal.THROTTLE -> VerticalPedal(
+                label = "THROTTLE",
+                value = throttleVal,
+                onValueChanged = {
+                    throttleVal = it
+                    transport.throttle = (it * 255f).toInt()
+                },
+                color = Palette.Cyan,
+                asButton = pedalSettings.throttleAsButton,
+                modifier = Modifier.weight(0.14f).fillMaxHeight(PEDAL_HEIGHT).align(Alignment.Bottom)
+            )
+        }
+
+        // ---- Main row ----
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(0.73f),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PedalSlot(slots.first)
             Box(Modifier.weight(0.23f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 DPad(buttonMask, onButton)
             }
@@ -269,17 +279,7 @@ fun ControllerScreen(
             Box(Modifier.weight(0.23f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 FaceButtons(buttonMask, onButton)
             }
-            VerticalPedal(
-                label = "THROTTLE",
-                value = throttleVal,
-                onValueChanged = {
-                    throttleVal = it
-                    transport.throttle = (it * 255f).toInt()
-                },
-                color = Palette.Cyan,
-                asButton = pedalSettings.throttleAsButton,
-                modifier = Modifier.weight(0.14f).fillMaxHeight(PEDAL_HEIGHT).align(Alignment.Bottom)
-            )
+            PedalSlot(slots.second)
         }
     }
 }
@@ -584,7 +584,7 @@ fun VerticalPedal(
  * (there's no telemetry coming back from the PC yet).
  */
 @Composable
-private fun SteeringWheel(
+internal fun SteeringWheel(
     angle: Float,
     lockAngleDeg: Float,
     revLevel: Float,

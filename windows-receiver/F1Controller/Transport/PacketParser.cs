@@ -125,6 +125,42 @@ public readonly record struct ControlPacket(
     }
 
     /// <summary>
+    /// Time Trial top laps for one track (little-endian): [marker:u32][trackId:i8]
+    /// [dryCount:u8] then dryCount laps, [wetCount:u8] then wetCount laps.
+    /// Lap = [ms:u32][s1:u16][s2:u16][days:u16] (days since 1970-01-01). At most 207 bytes.
+    /// </summary>
+    public const uint LapListMarker = 0xFFFFFFF9;
+    private const int LapListEntrySize = 10;
+
+    public static byte[] WriteLapList(Validation.LapHistory.TrackLaps t)
+    {
+        int dry = Math.Min(t.Dry.Count, Validation.LapHistory.MaxLaps);
+        int wet = Math.Min(t.Wet.Count, Validation.LapHistory.MaxLaps);
+        var buf = new byte[7 + (dry + wet) * LapListEntrySize];
+        BinaryPrimitives.WriteUInt32LittleEndian(buf, LapListMarker);
+        buf[4] = unchecked((byte)t.TrackId);
+        int at = WriteLaps(buf, 5, t.Dry, dry);
+        WriteLaps(buf, at, t.Wet, wet);
+        return buf;
+    }
+
+    private static int WriteLaps(byte[] buf, int at, IReadOnlyList<Validation.LapHistory.Lap> laps, int count)
+    {
+        var epoch = new DateOnly(1970, 1, 1).DayNumber;
+        buf[at++] = (byte)count;
+        for (int i = 0; i < count; i++, at += LapListEntrySize)
+        {
+            var l = laps[i];
+            var e = buf.AsSpan(at);
+            BinaryPrimitives.WriteUInt32LittleEndian(e, l.Ms);
+            BinaryPrimitives.WriteUInt16LittleEndian(e[4..], l.S1);
+            BinaryPrimitives.WriteUInt16LittleEndian(e[6..], l.S2);
+            BinaryPrimitives.WriteUInt16LittleEndian(e[8..], (ushort)(l.Date.DayNumber - epoch));
+        }
+        return at;
+    }
+
+    /// <summary>
     /// Race engineer radio call sent to the phone (9-byte header + text, little-endian):
     /// [marker:u32][callId:u16][priority:u8][category:u8][textLen:u8][UTF-8 text, max 120 bytes]
     /// Text longer than 120 bytes is truncated on a UTF-8 character boundary.

@@ -121,11 +121,13 @@ public sealed class TelemetryReceiver : IDisposable
     public event Action<RaceState>? OnRaceStateChanged;
 
     private readonly PbStore? _pbs;
+    private readonly LapHistory? _laps;
 
-    public TelemetryReceiver(int port = 20777, PbStore? pbs = null)
+    public TelemetryReceiver(int port = 20777, PbStore? pbs = null, LapHistory? laps = null)
     {
         _port = port;
         _pbs = pbs;
+        _laps = laps;
         _race.OnPlayerLapCompleted += OnLapCompleted;
     }
 
@@ -311,7 +313,12 @@ public sealed class TelemetryReceiver : IDisposable
     private void OnLapCompleted(uint lapMs, ushort s1, ushort s2)
     {
         if (_session is { TrackId: >= 0 } s)
-            _pbs?.TryRecord(s.TrackId, s.SessionType, _tyreCompound == CompoundFullWet, lapMs, s1, s2);
+        {
+            bool wet = _tyreCompound == CompoundFullWet;
+            _pbs?.TryRecord(s.TrackId, s.SessionType, wet, lapMs, s1, s2);
+            if (s.SessionType == PbStore.TimeTrialSession)
+                _laps?.TryRecord(s.TrackId, wet, lapMs, s1, s2);
+        }
     }
 
     private RaceState CurrentRaceState()

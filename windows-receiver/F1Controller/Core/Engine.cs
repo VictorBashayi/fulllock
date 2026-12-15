@@ -30,6 +30,7 @@ public sealed class Engine : IDisposable
     private readonly PadPipeline _pipeline;
     private readonly Failsafe _failsafe = new();
     private readonly PbStore _pbStore;
+    private readonly LapHistory _lapHistory;
     private readonly List<IDisposable> _disposables = new();
     private readonly CancellationTokenSource _cts = new(); // never disposed: Dispose can race RunAsync linking to it
 
@@ -68,6 +69,7 @@ public sealed class Engine : IDisposable
         _session.Paired += _pairing.MarkPaired;
         _receiver = new UdpReceiver(options.Port, options.LogTransport, _session);
         _pbStore = new PbStore(paths.PbFile);
+        _lapHistory = new LapHistory(paths.LapsFile, _pbStore);
 
         if (options.Validate) Correlation = new CorrelationLogger();
     }
@@ -92,7 +94,7 @@ public sealed class Engine : IDisposable
 
         if (_options.Validate || !_options.NoTelemetry)
         {
-            _telemetry = new TelemetryReceiver(20777, _pbStore);
+            _telemetry = new TelemetryReceiver(20777, _pbStore, _lapHistory);
             if (!_options.NoTelemetry) WireTelemetry(_telemetry);
         }
 
@@ -254,7 +256,14 @@ public sealed class Engine : IDisposable
         // because UDP can drop one. SendToPhone does nothing while no phone is connected.
         void SendPbs() => _receiver.SendToPhone(ControlPacket.WritePbList(_pbStore.List(PbStore.TimeTrialSession)));
         _pbStore.Changed += SendPbs;
-        Track(new Timer(_ => SendPbs(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+        // Lap lists work the same way: one packet per track, the changed track right after a lap.
+        void SendLapLists()
+        {
+            foreach (var t in _lapHistory.All())
+                _receiver.SendToPhone(ControlPacket.WriteLapList(t));
+        }
+        _lapHistory.Changed += id => _receiver.SendToPhone(ControlPacket.WriteLapList(_lapHistory.Get(id)));
+        Track(new Timer(_ => { SendPbs(); SendLapLists(); }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
         _radio = radio;
     }
 
