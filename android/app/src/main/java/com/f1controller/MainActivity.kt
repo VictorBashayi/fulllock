@@ -67,6 +67,7 @@ import com.f1controller.ui.settings.SteeringPage
 import com.f1controller.ui.settings.EngineerPage
 import com.f1controller.ui.settings.PedalsPage
 import com.f1controller.ui.settings.LayoutPage
+import com.f1controller.ui.settings.LapTimesPage
 import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
@@ -517,6 +518,7 @@ fun F1ControllerApp(
                         SettingsPage.LAYOUT -> LayoutPage(pedalSettings)
                         SettingsPage.STEERING -> SteeringPage(steeringProcessor)
                         SettingsPage.ENGINEER -> EngineerPage(engineerSettings, engineerRadio)
+                        SettingsPage.LAP_TIMES -> LapTimesPage(transport)
                         SettingsPage.ABOUT -> AboutPage(versionName, onShowWalkthrough)
                     }
                 },

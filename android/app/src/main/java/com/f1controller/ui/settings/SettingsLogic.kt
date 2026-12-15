@@ -6,15 +6,18 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.SportsMotorsports
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.f1controller.network.TrackNames
 
 enum class SettingsPage(val label: String, val icon: ImageVector) {
     CONNECTION("Connection", Icons.Default.SettingsInputAntenna),
     STEERING("Steering", Icons.Default.SportsMotorsports),
     PEDALS("Pedals", Icons.Default.VerticalAlignBottom),
     ENGINEER("Engineer", Icons.Default.Headset),
+    LAP_TIMES("Lap times", Icons.Default.Timer),
     LAYOUT("Layout", Icons.Default.SwapHoriz),
     ADVANCED("Advanced", Icons.Default.Tune),
     ABOUT("About", Icons.Default.Info),
@@ -60,3 +63,9 @@ fun shouldAutoOpenPairing(
     alreadyOpened: Boolean,
     walkthroughShowing: Boolean,
 ): Boolean = status == com.f1controller.network.PairingStatus.NEEDS_PAIRING && !alreadyOpened && !walkthroughShowing
+
+/** Lap times rail: the current track first (even with no laps yet), then the rest by name. */
+fun lapTrackOrder(tracks: Set<Int>, current: Int): List<Int> {
+    val rest = (tracks - current).sortedBy { TrackNames.short(it) }
+    return if (current >= 0) listOf(current) + rest else rest
+}

@@ -88,4 +88,22 @@ class SettingsLogicTest {
     fun startPageDefaultPaired() {
         assertEquals(SettingsPage.STEERING, startPage(true, null))
     }
+
+    @Test
+    fun currentTrackFirstEvenWithoutLaps() {
+        // 3 Sakhir is the current track with no laps; 0 Melbourne and 5 Monaco follow by name
+        assertEquals(listOf(3, 0, 5), lapTrackOrder(setOf(5, 0), 3))
+        assertEquals(listOf(5, 0), lapTrackOrder(setOf(5, 0), 5))
+    }
+
+    @Test
+    fun restSortedByName() {
+        assertEquals(listOf(0, 5, 10), lapTrackOrder(setOf(10, 0, 5), -1))
+    }
+
+    @Test
+    fun noCurrentTrack() {
+        assertEquals(listOf(5), lapTrackOrder(setOf(5), -1))
+        assertEquals(emptyList<Int>(), lapTrackOrder(emptySet(), -1))
+    }
 }
