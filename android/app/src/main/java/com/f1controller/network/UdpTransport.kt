@@ -113,6 +113,10 @@ class UdpTransport {
     /** Time Trial PBs per track from the receiver (resent every 2 s). */
     private val _pbs = MutableStateFlow<List<TrackPb>>(emptyList())
     val pbs: StateFlow<List<TrackPb>> = _pbs
+
+    /** Top Time Trial laps per track from the receiver, keyed by track id (one packet per track). */
+    private val _laps = MutableStateFlow<Map<Int, TrackLaps>>(emptyMap())
+    val laps: StateFlow<Map<Int, TrackLaps>> = _laps
     @Volatile private var lastRaceNs = 0L
 
     private val _radio = MutableSharedFlow<RadioCall>(extraBufferCapacity = 8)
@@ -384,6 +388,7 @@ class UdpTransport {
                         GAME_STATE_MARKER -> if (n >= 16) onGameState(bb)
                         RACE_STATE_MARKER -> if (n >= RACE_STATE_SIZE) onRaceState(bb, n)
                         PB_LIST_MARKER -> decodePbList(bb)?.let { _pbs.value = it }
+                        LAP_LIST_MARKER -> decodeLapList(bb)?.let { _laps.value = _laps.value + (it.trackId to it) }
                     }
                 }
             } catch (_: java.net.SocketTimeoutException) {
@@ -489,6 +494,7 @@ class UdpTransport {
         private const val GAME_STATE_MARKER = 0xFFFFFFFE.toInt()
         private const val RACE_STATE_MARKER = 0xFFFFFFFD.toInt()
         private const val PB_LIST_MARKER = 0xFFFFFFFB.toInt()
+        private const val LAP_LIST_MARKER = 0xFFFFFFF9.toInt()
         private const val RADIO_MARKER = 0xFFFFFFFC.toInt()
         private const val RACE_STATE_SIZE = 54
         private const val CONTROL_SIZE = 18
