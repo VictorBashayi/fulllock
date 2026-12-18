@@ -60,4 +60,22 @@ class LapListPacketTest {
         bb.position(4)
         assertNull(decodeLapList(bb))
     }
+
+    @Test
+    fun savedLapsRoundTrip() {
+        val d = LocalDate.of(2026, 12, 18)
+        val m = mapOf(
+            3 to TrackLaps(3, listOf(LapEntry(76204, 27062, 27522, d), LapEntry(76900, 0, 0, d)), emptyList()),
+            11 to TrackLaps(11, emptyList(), listOf(LapEntry(91000, 30000, 31000, d))),
+        )
+        assertEquals(m, decodeSavedLaps(encodeSavedLaps(m)))
+    }
+
+    @Test
+    fun brokenSavedLapsAreSkipped() {
+        assertEquals(emptyMap<Int, TrackLaps>(), decodeSavedLaps(null))
+        assertEquals(emptyMap<Int, TrackLaps>(), decodeSavedLaps("garbage"))
+        val good = encodeSavedLaps(mapOf(3 to TrackLaps(3, listOf(LapEntry(76204, 1, 2, LocalDate.of(2026, 1, 1))), emptyList())))
+        assertEquals(setOf(3), decodeSavedLaps("$good#x|y|z#5|1,2|").keys)
+    }
 }

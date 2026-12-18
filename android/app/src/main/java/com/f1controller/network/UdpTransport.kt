@@ -117,6 +117,11 @@ class UdpTransport {
     /** Top Time Trial laps per track from the receiver, keyed by track id (one packet per track). */
     private val _laps = MutableStateFlow<Map<Int, TrackLaps>>(emptyMap())
     val laps: StateFlow<Map<Int, TrackLaps>> = _laps
+
+    /** Laps saved on the phone; anything the PC has already sent this session wins. */
+    fun restoreLaps(saved: Map<Int, TrackLaps>) {
+        _laps.value = saved + _laps.value
+    }
     @Volatile private var lastRaceNs = 0L
 
     private val _radio = MutableSharedFlow<RadioCall>(extraBufferCapacity = 8)

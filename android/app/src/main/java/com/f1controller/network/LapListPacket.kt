@@ -34,3 +34,30 @@ fun decodeLapList(bb: ByteBuffer): TrackLaps? {
     val wet = laps() ?: return null
     return TrackLaps(trackId, dry, wet)
 }
+
+/**
+ * The phone's own copy of the lap lists, so Lap times works without the PC:
+ * `track|dry|wet` per track, joined by `#`; each list is `ms,s1,s2,days` laps joined by `;`.
+ */
+fun encodeSavedLaps(laps: Map<Int, TrackLaps>): String =
+    laps.values.joinToString("#") { t ->
+        fun list(l: List<LapEntry>) = l.joinToString(";") { "${it.ms},${it.s1},${it.s2},${it.date.toEpochDay()}" }
+        "${t.trackId}|${list(t.dry)}|${list(t.wet)}"
+    }
+
+/** A track that doesn't parse is skipped; the PC resends it on the next connect. */
+fun decodeSavedLaps(s: String?): Map<Int, TrackLaps> =
+    s.orEmpty().split('#').mapNotNull { entry ->
+        val parts = entry.split('|')
+        if (parts.size != 3) return@mapNotNull null
+        val id = parts[0].toIntOrNull() ?: return@mapNotNull null
+        fun list(p: String): List<LapEntry>? = if (p.isEmpty()) emptyList() else p.split(';').map { lap ->
+            val v = lap.split(',').map { it.toLongOrNull() ?: return null }
+            if (v.size != 4) return null
+            LapEntry(v[0], v[1].toInt(), v[2].toInt(), LocalDate.ofEpochDay(v[3]))
+        }
+        val dry = list(parts[1]) ?: return@mapNotNull null
+        val wet = list(parts[2]) ?: return@mapNotNull null
+        id to TrackLaps(id, dry, wet)
+    }.toMap()
+

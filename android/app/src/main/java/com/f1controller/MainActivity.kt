@@ -68,6 +68,8 @@ import com.f1controller.ui.settings.EngineerPage
 import com.f1controller.ui.settings.PedalsPage
 import com.f1controller.ui.settings.LayoutPage
 import com.f1controller.ui.layout.decode
+import com.f1controller.network.decodeSavedLaps
+import com.f1controller.network.encodeSavedLaps
 import com.f1controller.ui.layout.contentAspect
 import com.f1controller.ui.layout.Layout
 import com.f1controller.ui.layout.LayoutEditor
@@ -327,6 +329,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         pedalSettings.brakeAsButton = prefs.getBoolean("brake_as_button", pedalSettings.brakeAsButton)
         pedalSettings.throttleAsButton = prefs.getBoolean("throttle_as_button", pedalSettings.throttleAsButton)
         pedalSettings.swapPedals = prefs.getBoolean("swap_pedals", pedalSettings.swapPedals)
+        transport.restoreLaps(decodeSavedLaps(prefs.getString("laps_v1", null)))
         // Before custom layouts, Swap sides was only a flag: carry it into the default layout
         val aspect = resources.configuration.let { contentAspect(it.screenWidthDp, it.screenHeightDp) }
         pedalSettings.layout = prefs.getString("layout_v1", null)?.let { decode(it, aspect) }
@@ -368,6 +371,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             .putBoolean("throttle_as_button", pedalSettings.throttleAsButton)
             .putBoolean("swap_pedals", pedalSettings.swapPedals)
             .putString("layout_v1", encode(pedalSettings.layout))
+            .putString("laps_v1", encodeSavedLaps(transport.laps.value))
             .putInt("engineer_level", engineerSettings.level)
             .putBoolean("engineer_voice", engineerSettings.voice)
             .putBoolean("engineer_vibrate", engineerSettings.vibrate)
