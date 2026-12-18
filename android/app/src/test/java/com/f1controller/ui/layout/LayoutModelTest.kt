@@ -150,4 +150,23 @@ class LayoutModelTest {
         val huge = scaleBox(Box01(0.4f, 0.4f, 0.2f, 0.5f), 10f, 0.05f, 0.05f)
         assertEquals(1f, huge.h, 1e-5f); assertEquals(0f, huge.y, 1e-5f)
     }
+
+    @Test
+    fun oppositeButtonsShareSize() {
+        assertEquals(Control.DPAD_DOWN, Control.DPAD_UP.partner)
+        assertEquals(Control.DPAD_RIGHT, Control.DPAD_LEFT.partner)
+        assertEquals(Control.A, Control.Y.partner)
+        assertEquals(Control.B, Control.X.partner)
+        assertEquals(null, Control.ERS.partner)
+        val d = defaultLayout()
+        val down = d.getValue(Control.DPAD_DOWN)
+        val l = withPartnerSize(d + (Control.DPAD_UP to Box01(0.2f, 0.3f, 0.1f, 0.5f)), Control.DPAD_UP)
+        val nd = l.getValue(Control.DPAD_DOWN)
+        assertEquals(0.1f, nd.w, 1e-5f); assertEquals(0.5f, nd.h, 1e-5f)
+        // keeps its own centre, but stays on screen
+        assertEquals(down.x + down.w / 2, nd.x + nd.w / 2, 1e-5f)
+        assertEquals(1f, nd.bottom, 1e-5f)
+        assertEquals(d - Control.DPAD_UP - Control.DPAD_DOWN, l - Control.DPAD_UP - Control.DPAD_DOWN)
+        assertEquals(d, withPartnerSize(d, Control.ERS))
+    }
 }

@@ -27,6 +27,30 @@ enum class Control(val label: String, val minDp: Pair<Int, Int>, val round: Bool
     THROTTLE("THROTTLE", 56 to 120),
 }
 
+/** Opposite D-pad and face buttons share one size: resizing one resizes the other. */
+val Control.partner: Control?
+    get() = when (this) {
+        Control.DPAD_UP -> Control.DPAD_DOWN
+        Control.DPAD_DOWN -> Control.DPAD_UP
+        Control.DPAD_LEFT -> Control.DPAD_RIGHT
+        Control.DPAD_RIGHT -> Control.DPAD_LEFT
+        Control.Y -> Control.A
+        Control.A -> Control.Y
+        Control.X -> Control.B
+        Control.B -> Control.X
+        else -> null
+    }
+
+/** Give [c]'s partner the same size, around the partner's own centre, kept on screen. */
+fun withPartnerSize(l: Layout, c: Control): Layout {
+    val p = c.partner ?: return l
+    val src = l.getValue(c)
+    val old = l.getValue(p)
+    val x = (old.x + old.w / 2 - src.w / 2).coerceIn(0f, 1f - src.w)
+    val y = (old.y + old.h / 2 - src.h / 2).coerceIn(0f, 1f - src.h)
+    return l + (p to Box01(x, y, src.w, src.h))
+}
+
 /** A rectangle in fractions (0..1) of the driving screen's content area, so it fits any phone. */
 data class Box01(val x: Float, val y: Float, val w: Float, val h: Float) {
     val right get() = x + w

@@ -75,8 +75,8 @@ fun LayoutEditor(
                     PaletteSlider(pct.coerceIn(MIN_PCT, MAX_PCT), MIN_PCT..MAX_PCT) { v ->
                         val now = draft.value.getValue(sel)
                         val f = v / (now.w / defaults.getValue(sel).w)
-                        draft.value = draft.value + (sel to scaleBox(now, f,
-                            sel.minDp.first / realW, sel.minDp.second / realH))
+                        draft.value = withPartnerSize(draft.value + (sel to scaleBox(now, f,
+                            sel.minDp.first / realW, sel.minDp.second / realH)), sel)
                     }
                 }
                 Text("${(pct * 100).roundToInt()}%", fontFamily = FontFamily.Monospace, fontSize = 13.sp,
@@ -168,7 +168,9 @@ private fun BoxScope.EditLayer(
                             snapResizeEdges(start, dx, dy, edges, others, tx, ty,
                                 minW = target.minDp.first / realW, minH = target.minDp.second / realH)
                         } else snapMove(start, dx, dy, others, tx, ty)
-                        draft.value = draft.value + (target to snap.box)
+                        draft.value = (draft.value + (target to snap.box)).let {
+                            if (resizing != null) withPartnerSize(it, target) else it
+                        }
                         guides = snap
                     }
                     guides = guides.copy(guidesX = emptyList(), guidesY = emptyList())
