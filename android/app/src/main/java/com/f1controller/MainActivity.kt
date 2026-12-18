@@ -68,6 +68,7 @@ import com.f1controller.ui.settings.EngineerPage
 import com.f1controller.ui.settings.PedalsPage
 import com.f1controller.ui.settings.LayoutPage
 import com.f1controller.ui.layout.decode
+import com.f1controller.ui.layout.contentAspect
 import com.f1controller.ui.layout.Layout
 import com.f1controller.ui.layout.LayoutEditor
 import androidx.compose.foundation.layout.BoxScope
@@ -327,8 +328,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         pedalSettings.throttleAsButton = prefs.getBoolean("throttle_as_button", pedalSettings.throttleAsButton)
         pedalSettings.swapPedals = prefs.getBoolean("swap_pedals", pedalSettings.swapPedals)
         // Before custom layouts, Swap sides was only a flag: carry it into the default layout
-        pedalSettings.layout = prefs.getString("layout_v1", null)?.let(::decode)
-            ?: defaultLayout().let { if (pedalSettings.swapPedals) swapPedals(it) else it }
+        val aspect = resources.configuration.let { contentAspect(it.screenWidthDp, it.screenHeightDp) }
+        pedalSettings.layout = prefs.getString("layout_v1", null)?.let { decode(it, aspect) }
+            ?: defaultLayout(aspect).let { if (pedalSettings.swapPedals) swapPedals(it) else it }
         engineerSettings.level = prefs.getInt("engineer_level", engineerSettings.level)
         engineerSettings.voice = prefs.getBoolean("engineer_voice", engineerSettings.voice)
         engineerSettings.vibrate = prefs.getBoolean("engineer_vibrate", engineerSettings.vibrate)

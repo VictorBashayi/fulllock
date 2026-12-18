@@ -30,10 +30,6 @@ import com.f1controller.ui.theme.Condensed
 import com.f1controller.ui.theme.Palette
 import kotlin.math.abs
 
-/** Content-area padding of the driving screen (see ControllerScreen), for minimum sizes in real dp. */
-private const val PAD_X_DP = 40f
-private const val PAD_Y_DP = 28f
-
 /**
  * Edit mode: the real driving screen, scaled to fit under a top bar, with a touch layer over it that
  * swallows every touch, so nothing reaches the PC. Drag a control to move it, its corner to resize.
@@ -48,7 +44,9 @@ fun LayoutEditor(
 ) {
     val draft = remember { mutableStateOf(initial) }
     val selected = remember { mutableStateOf<Control?>(null) }
-    val bad = overlapping(draft.value)
+    val cfg = LocalConfiguration.current
+    val contentAspect = contentAspect(cfg.screenWidthDp, cfg.screenHeightDp)
+    val bad = overlapping(draft.value, contentAspect)
 
     Column(Modifier.fillMaxSize().background(Palette.BgEdge)) {
         Row(
@@ -59,7 +57,7 @@ fun LayoutEditor(
             Text("Layout", fontFamily = Condensed, fontSize = 20.sp, color = Palette.Text)
             Spacer(Modifier.weight(1f))
             OutlinePill("Reset") {
-                draft.value = defaultLayout().let { if (swapped) swapPedals(it) else it }
+                draft.value = defaultLayout(contentAspect).let { if (swapped) swapPedals(it) else it }
                 selected.value = null
             }
             OutlinePill("Cancel", onCancel)
@@ -69,7 +67,6 @@ fun LayoutEditor(
             Modifier.fillMaxWidth().weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            val cfg = LocalConfiguration.current
             val aspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp
             val w = minOf(maxWidth, maxHeight * aspect)
             val shape = RoundedCornerShape(16.dp)

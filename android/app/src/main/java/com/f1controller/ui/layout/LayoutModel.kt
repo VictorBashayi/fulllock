@@ -2,8 +2,11 @@ package com.f1controller.ui.layout
 
 import kotlin.math.abs
 
-/** Every movable thing on the driving screen, in draw order. [minDp] = smallest (w, h) a thumb still hits. */
-enum class Control(val label: String, val minDp: Pair<Int, Int>) {
+/**
+ * Every movable thing on the driving screen, in draw order. [minDp] = smallest (w, h) a thumb still hits.
+ * [round] controls are circles drawn inside their box, so only the circles count for overlaps.
+ */
+enum class Control(val label: String, val minDp: Pair<Int, Int>, val round: Boolean = false) {
     CENTER("WHEEL", 160 to 120),
     INFO("RACE INFO", 120 to 28),
     BACK("BACK", 64 to 40),
@@ -12,8 +15,14 @@ enum class Control(val label: String, val minDp: Pair<Int, Int>) {
     ERS("ERS", 80 to 56),
     DRS("DRS", 80 to 56),
     GEAR_UP("GEAR UP", 90 to 56),
-    DPAD("D-PAD", 110 to 110),
-    FACE("ABXY", 110 to 110),
+    DPAD_UP("UP", 48 to 48),
+    DPAD_LEFT("LEFT", 48 to 48),
+    DPAD_RIGHT("RIGHT", 48 to 48),
+    DPAD_DOWN("DOWN", 48 to 48),
+    Y("Y", 48 to 48, round = true),
+    X("X", 48 to 48, round = true),
+    B("B", 48 to 48, round = true),
+    A("A", 48 to 48, round = true),
     BRAKE("BRAKE", 56 to 120),
     THROTTLE("THROTTLE", 56 to 120),
 }
@@ -30,8 +39,40 @@ typealias Layout = Map<Control, Box01>
 
 private const val EPS = 1e-4f
 
-/** Today's fixed screen, as boxes. */
-fun defaultLayout(): Layout = mapOf(
+/** Driving-screen padding (ControllerScreen), in dp, around the area the boxes are fractions of. */
+const val PAD_X_DP = 40f
+const val PAD_Y_DP = 28f
+
+/** Width / height of the boxes' area, in real units; the app is landscape-only. */
+fun contentAspect(widthDp: Int, heightDp: Int): Float =
+    (maxOf(widthDp, heightDp) - PAD_X_DP) / (minOf(widthDp, heightDp) - PAD_Y_DP)
+
+/** A typical phone (Red Magic 7 Pro), for when the screen isn't known (tests, fallback). */
+const val DEFAULT_ASPECT = (915f - PAD_X_DP) / (412f - PAD_Y_DP)
+
+/**
+ * Four buttons in a cross inside the largest square that fits [area] ([aspect] = area units). [key] = button
+ * side as a share of the square's side. Order: up, left, right, down.
+ */
+private fun cross(area: Box01, aspect: Float, key: Float): List<Box01> {
+    val side = minOf(area.w * aspect, area.h)  // in height units
+    val sqW = side / aspect
+    val left = area.x + (area.w - sqW) / 2
+    val top = area.y + (area.h - side) / 2
+    val kw = side * key / aspect
+    val kh = side * key
+    val midX = left + (sqW - kw) / 2
+    val midY = top + (side - kh) / 2
+    return listOf(
+        Box01(midX, top, kw, kh),
+        Box01(left, midY, kw, kh),
+        Box01(left + sqW - kw, midY, kw, kh),
+        Box01(midX, top + side - kh, kw, kh),
+    )
+}
+
+/** Today's fixed screen, as boxes. D-pad keys stay a third of the cross so their boxes don't touch. */
+fun defaultLayout(aspect: Float = DEFAULT_ASPECT): Layout = mapOf(
     Control.GEAR_DOWN to Box01(0f, 0f, 0.19f, 0.25f),
     Control.ERS to Box01(0.205f, 0f, 0.155f, 0.25f),
     Control.BACK to Box01(0.39f, 0f, 0.105f, 0.13f),
@@ -40,17 +81,19 @@ fun defaultLayout(): Layout = mapOf(
     Control.DRS to Box01(0.64f, 0f, 0.155f, 0.25f),
     Control.GEAR_UP to Box01(0.81f, 0f, 0.19f, 0.25f),
     Control.BRAKE to Box01(0f, 0.48f, 0.13f, 0.52f),
-    Control.DPAD to Box01(0.145f, 0.28f, 0.215f, 0.72f),
     Control.CENTER to Box01(0.375f, 0.28f, 0.25f, 0.72f),
-    Control.FACE to Box01(0.64f, 0.28f, 0.215f, 0.72f),
     Control.THROTTLE to Box01(0.87f, 0.48f, 0.13f, 0.52f),
-)
+) +
+    listOf(Control.DPAD_UP, Control.DPAD_LEFT, Control.DPAD_RIGHT, Control.DPAD_DOWN)
+        .zip(cross(Box01(0.145f, 0.28f, 0.215f, 0.72f), aspect, 1f / 3)) +
+    listOf(Control.Y, Control.X, Control.B, Control.A)
+        .zip(cross(Box01(0.64f, 0.28f, 0.215f, 0.72f), aspect, 0.4f))
 
 fun encode(l: Layout): String =
     l.entries.joinToString(";") { (c, b) -> "${c.name}:${b.x},${b.y},${b.w},${b.h}" }
 
 /** Anything missing, unknown or out of range falls back to the default box. */
-fun decode(s: String?): Layout {
+fun decode(s: String?, aspect: Float = DEFAULT_ASPECT): Layout {
     val saved = s.orEmpty().split(';').mapNotNull { entry ->
         val (name, nums) = entry.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
         val c = Control.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
@@ -59,19 +102,38 @@ fun decode(s: String?): Layout {
         val valid = b.x >= 0f && b.y >= 0f && b.w > 0f && b.h > 0f && b.right <= 1f + EPS && b.bottom <= 1f + EPS
         if (valid) c to b else null
     }.toMap()
-    return defaultLayout().mapValues { (c, d) -> saved[c] ?: d }
+    return defaultLayout(aspect).mapValues { (c, d) -> saved[c] ?: d }
 }
 
 /** Swap sides: the pedals trade places, nothing else moves. */
 fun swapPedals(l: Layout): Layout =
     l + mapOf(Control.BRAKE to l.getValue(Control.THROTTLE), Control.THROTTLE to l.getValue(Control.BRAKE))
 
-fun overlapping(l: Layout): Set<Control> {
+/** Controls whose touch areas overlap; [aspect] turns fractions into real shapes for round buttons. */
+fun overlapping(l: Layout, aspect: Float = DEFAULT_ASPECT): Set<Control> {
     val e = l.entries.toList()
     return buildSet {
         for (i in e.indices) for (j in i + 1 until e.size)
-            if (e[i].value.overlaps(e[j].value)) { add(e[i].key); add(e[j].key) }
+            if (hits(e[i].key, e[i].value, e[j].key, e[j].value, aspect)) { add(e[i].key); add(e[j].key) }
     }
+}
+
+private fun hits(ca: Control, a: Box01, cb: Control, b: Box01, aspect: Float): Boolean {
+    if (!a.overlaps(b)) return false
+    if (!ca.round && !cb.round) return true
+    // Work in height units so circles are circles
+    fun circle(x: Box01) = Triple((x.x + x.w / 2) * aspect, x.y + x.h / 2, minOf(x.w * aspect, x.h) / 2)
+    if (ca.round && cb.round) {
+        val (ax, ay, ar) = circle(a); val (bx, by, br) = circle(b)
+        val d = ar + br - EPS
+        return (ax - bx) * (ax - bx) + (ay - by) * (ay - by) < d * d
+    }
+    val (cx, cy, r) = circle(if (ca.round) a else b)
+    val box = if (ca.round) b else a
+    val nx = cx.coerceIn(box.x * aspect, box.right * aspect)
+    val ny = cy.coerceIn(box.y, box.bottom)
+    val rr = r - EPS
+    return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) < rr * rr
 }
 
 /** A snapped box plus the guide lines (x and y positions) it lined up with. */

@@ -28,8 +28,39 @@ class LayoutModelTest {
     }
 
     @Test
-    fun defaultHasNoOverlaps() {
-        assertTrue(overlapping(defaultLayout()).isEmpty())
+    fun defaultHasNoOverlapsOnAnyPhoneShape() {
+        for (a in listOf(1.6f, 1.9f, 2.28f, 2.6f)) assertTrue("aspect $a", overlapping(defaultLayout(a), a).isEmpty())
+    }
+
+    @Test
+    fun everyDpadAndFaceButtonIsItsOwnControl() {
+        val d = defaultLayout()
+        for (c in listOf(Control.DPAD_UP, Control.DPAD_DOWN, Control.DPAD_LEFT, Control.DPAD_RIGHT,
+            Control.Y, Control.X, Control.B, Control.A)) assertTrue(c.name, c in d)
+        // Up sits above down, left left of right, in the old D-pad's area
+        assertTrue(d.getValue(Control.DPAD_UP).bottom <= d.getValue(Control.DPAD_DOWN).y)
+        assertTrue(d.getValue(Control.DPAD_LEFT).right <= d.getValue(Control.DPAD_RIGHT).x)
+        assertTrue(d.getValue(Control.DPAD_LEFT).x >= 0.145f - 1e-4f)
+        assertTrue(d.getValue(Control.B).x > d.getValue(Control.X).x)
+    }
+
+    @Test
+    fun roundButtonsOverlapOnlyWhenTheCirclesDo() {
+        val a = 2f
+        // Two face buttons whose boxes touch at a corner but whose circles don't
+        val l = mapOf(
+            Control.Y to Box01(0.30f, 0.0f, 0.2f, 0.4f),
+            Control.X to Box01(0.15f, 0.3f, 0.2f, 0.4f),
+        )
+        assertTrue(Control.Y !in overlapping(l, a))
+        val hit = l + (Control.X to Box01(0.30f, 0.2f, 0.2f, 0.4f))
+        assertTrue(Control.Y in overlapping(hit, a))
+    }
+
+    @Test
+    fun contentAspectIgnoresOrientation() {
+        assertEquals(contentAspect(915, 412), contentAspect(412, 915), 1e-6f)
+        assertEquals((915f - 40f) / (412f - 28f), contentAspect(915, 412), 1e-6f)
     }
 
     @Test

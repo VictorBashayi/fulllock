@@ -181,8 +181,14 @@ fun ControllerScreen(
                         Control.BACK -> PillButton("BACK", BTN_BACK, buttonMask, onButton, Palette.Text, fill)
                         Control.START -> PillButton("START", BTN_START, buttonMask, onButton, Palette.Cyan, fill)
                         Control.INFO -> race?.let { InfoStrip(it) }
-                        Control.DPAD -> DPad(buttonMask, onButton)
-                        Control.FACE -> FaceButtons(buttonMask, onButton)
+                        Control.DPAD_UP -> DPadKey(BTN_DPAD_UP, Icons.Default.KeyboardArrowUp, buttonMask, onButton)
+                        Control.DPAD_LEFT -> DPadKey(BTN_DPAD_LEFT, Icons.Default.KeyboardArrowLeft, buttonMask, onButton)
+                        Control.DPAD_RIGHT -> DPadKey(BTN_DPAD_RIGHT, Icons.Default.KeyboardArrowRight, buttonMask, onButton)
+                        Control.DPAD_DOWN -> DPadKey(BTN_DPAD_DOWN, Icons.Default.KeyboardArrowDown, buttonMask, onButton)
+                        Control.Y -> FaceButton("Y", BTN_Y, Palette.Yellow, buttonMask, onButton)
+                        Control.X -> FaceButton("X", BTN_X, Palette.Blue, buttonMask, onButton)
+                        Control.B -> FaceButton("B", BTN_B, Palette.Red, buttonMask, onButton)
+                        Control.A -> FaceButton("A", BTN_A, Palette.Green, buttonMask, onButton)
                         Control.BRAKE -> VerticalPedal(
                             label = "BRAKE",
                             value = brakeVal,
@@ -409,53 +415,42 @@ private fun PillButton(
     }
 }
 
-/** Cross-shaped D-pad for menu navigation (XUSB_GAMEPAD_DPAD_* bits). */
+/** One D-pad key (XUSB_GAMEPAD_DPAD_* bit); fills its box, icon scales with it. */
 @Composable
-private fun DPad(
+private fun DPadKey(
+    bit: Int,
+    icon: ImageVector,
     mask: Int,
     onButton: (bit: Int, pressed: Boolean) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-        val key = min(maxWidth.value, maxHeight.value).dp / 2.9f
-        @Composable
-        fun Key(bit: Int, icon: ImageVector, align: Alignment) {
-            PanelButton(bit, mask, onButton, Modifier.size(key).align(align),
-                shape = RoundedCornerShape(14.dp)) { pressed ->
-                Icon(icon, null, tint = if (pressed) Palette.Cyan else Palette.Text,
-                    modifier = Modifier.size(key * 0.45f))
-            }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = min(maxWidth.value, maxHeight.value).dp
+        PanelButton(bit, mask, onButton, Modifier.fillMaxSize(), shape = RoundedCornerShape(14.dp)) { pressed ->
+            Icon(icon, null, tint = if (pressed) Palette.Cyan else Palette.Text, modifier = Modifier.size(side * 0.45f))
         }
-        Key(BTN_DPAD_UP, Icons.Default.KeyboardArrowUp, Alignment.TopCenter)
-        Key(BTN_DPAD_LEFT, Icons.Default.KeyboardArrowLeft, Alignment.CenterStart)
-        Key(BTN_DPAD_RIGHT, Icons.Default.KeyboardArrowRight, Alignment.CenterEnd)
-        Key(BTN_DPAD_DOWN, Icons.Default.KeyboardArrowDown, Alignment.BottomCenter)
     }
 }
 
-/** Xbox-style diamond: Y top, X left, B right, A bottom. */
+/** One Xbox face button: the largest circle that fits its box. */
 @Composable
-private fun FaceButtons(
+private fun FaceButton(
+    label: String,
+    bit: Int,
+    color: Color,
     mask: Int,
     onButton: (bit: Int, pressed: Boolean) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-        val d = min(maxWidth.value, maxHeight.value).dp / 2.5f
-        @Composable
-        fun Face(label: String, bit: Int, color: Color, align: Alignment) {
-            PanelButton(
-                bit, mask, onButton, Modifier.size(d).align(align),
-                accent = color,
-                shape = CircleShape,
-                idleBorder = color,
-                idleFill = color.copy(alpha = 0.10f),
-            ) {
-                Text(label, fontFamily = Condensed, fontSize = (d.value * 0.42f).sp, color = color)
-            }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val d = min(maxWidth.value, maxHeight.value).dp
+        PanelButton(
+            bit, mask, onButton, Modifier.size(d),
+            accent = color,
+            shape = CircleShape,
+            idleBorder = color,
+            idleFill = color.copy(alpha = 0.10f),
+        ) {
+            Text(label, fontFamily = Condensed, fontSize = (d.value * 0.42f).sp, color = color)
         }
-        Face("Y", BTN_Y, Palette.Yellow, Alignment.TopCenter)
-        Face("X", BTN_X, Palette.Blue, Alignment.CenterStart)
-        Face("B", BTN_B, Palette.Red, Alignment.CenterEnd)
-        Face("A", BTN_A, Palette.Green, Alignment.BottomCenter)
     }
 }
 
