@@ -68,6 +68,10 @@ import com.f1controller.ui.settings.EngineerPage
 import com.f1controller.ui.settings.PedalsPage
 import com.f1controller.ui.settings.LayoutPage
 import com.f1controller.ui.layout.decode
+import com.f1controller.ui.layout.Layout
+import com.f1controller.ui.layout.LayoutEditor
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.unit.Dp
 import com.f1controller.ui.layout.defaultLayout
 import com.f1controller.ui.layout.encode
 import com.f1controller.ui.layout.swapPedals
@@ -493,20 +497,35 @@ fun F1ControllerApp(
     val paired = transport.auth != null // the status says LOOKING, not NEEDS_PAIRING, while the PC is away
 
     NavHost(navController = navController, startDestination = ROUTE_CONTROLLER) {
-        composable(ROUTE_CONTROLLER) {
-            ControllerScreen(
-                transport = transport,
-                onSteeringAngleDisplay = { steeringProcessor.currentAngleDeg },
-                lockAngleDeg = { steeringProcessor.lockAngleDeg },
-                pedalSettings = pedalSettings,
-                radioCall = radioCall,
-                onOpenSettings = {
-                    settingsPage = startPage(paired, settingsPage)
-                    navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
-                },
-                pairingStatus = pairingUi.status,
-                onRepair = openSheet,
-            )
+        @Composable
+        fun Driving(
+            layout: Layout = pedalSettings.layout,
+            modifier: Modifier = Modifier,
+            overlay: (@Composable BoxScope.(Dp, Dp) -> Unit)? = null,
+        ) = ControllerScreen(
+            transport = transport,
+            onSteeringAngleDisplay = { steeringProcessor.currentAngleDeg },
+            lockAngleDeg = { steeringProcessor.lockAngleDeg },
+            pedalSettings = pedalSettings,
+            radioCall = radioCall,
+            onOpenSettings = {
+                settingsPage = startPage(paired, settingsPage)
+                navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+            },
+            pairingStatus = pairingUi.status,
+            onRepair = openSheet,
+            layout = layout,
+            modifier = modifier,
+            overlay = overlay,
+        )
+        composable(ROUTE_CONTROLLER) { Driving() }
+        composable(ROUTE_LAYOUT_EDIT) {
+            LayoutEditor(
+                initial = pedalSettings.layout,
+                swapped = pedalSettings.swapPedals,
+                onDone = { pedalSettings.layout = it; navController.popBackStack() },
+                onCancel = { navController.popBackStack() },
+            ) { layout, modifier, overlay -> Driving(layout, modifier, overlay) }
         }
         composable(ROUTE_LOGGER) {
             LoggerScreen(sensorLogger = sensorLogger)
@@ -523,7 +542,7 @@ fun F1ControllerApp(
                             navController.navigate(ROUTE_LOGGER)
                         }
                         SettingsPage.PEDALS -> PedalsPage(pedalSettings)
-                        SettingsPage.LAYOUT -> LayoutPage(pedalSettings)
+                        SettingsPage.LAYOUT -> LayoutPage(pedalSettings) { navController.navigate(ROUTE_LAYOUT_EDIT) }
                         SettingsPage.STEERING -> SteeringPage(steeringProcessor)
                         SettingsPage.ENGINEER -> EngineerPage(engineerSettings, engineerRadio)
                         SettingsPage.LAP_TIMES -> LapTimesPage(transport)
@@ -538,3 +557,4 @@ fun F1ControllerApp(
 private const val ROUTE_CONTROLLER = "controller"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_LOGGER = "logger"
+private const val ROUTE_LAYOUT_EDIT = "layout_edit"

@@ -85,9 +85,10 @@ fun ValuePill(text: String) {
 }
 
 @Composable
-fun PrimaryPill(text: String, onClick: () -> Unit, color: Color = Palette.Cyan) {
+fun PrimaryPill(text: String, onClick: () -> Unit, color: Color = Palette.Cyan, enabled: Boolean = true) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Palette.BgEdge),
         modifier = Modifier.heightIn(min = 48.dp)

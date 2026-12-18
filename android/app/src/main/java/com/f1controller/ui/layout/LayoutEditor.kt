@@ -1,0 +1,172 @@
+package com.f1controller.ui.layout
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.f1controller.ui.settings.OutlinePill
+import com.f1controller.ui.settings.PrimaryPill
+import com.f1controller.ui.theme.Condensed
+import com.f1controller.ui.theme.Palette
+import kotlin.math.abs
+
+/** Content-area padding of the driving screen (see ControllerScreen), for minimum sizes in real dp. */
+private const val PAD_X_DP = 40f
+private const val PAD_Y_DP = 28f
+
+/**
+ * Edit mode: the real driving screen, scaled to fit under a top bar, with a touch layer over it that
+ * swallows every touch, so nothing reaches the PC. Drag a control to move it, its corner to resize.
+ */
+@Composable
+fun LayoutEditor(
+    initial: Layout,
+    swapped: Boolean,
+    onDone: (Layout) -> Unit,
+    onCancel: () -> Unit,
+    screen: @Composable (Layout, Modifier, @Composable BoxScope.(Dp, Dp) -> Unit) -> Unit,
+) {
+    val draft = remember { mutableStateOf(initial) }
+    val selected = remember { mutableStateOf<Control?>(null) }
+    val bad = overlapping(draft.value)
+
+    Column(Modifier.fillMaxSize().background(Palette.BgEdge)) {
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Layout", fontFamily = Condensed, fontSize = 20.sp, color = Palette.Text)
+            Spacer(Modifier.weight(1f))
+            OutlinePill("Reset") {
+                draft.value = defaultLayout().let { if (swapped) swapPedals(it) else it }
+                selected.value = null
+            }
+            OutlinePill("Cancel", onCancel)
+            PrimaryPill("Done", { onDone(draft.value) }, enabled = bad.isEmpty())
+        }
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val cfg = LocalConfiguration.current
+            val aspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp
+            val w = minOf(maxWidth, maxHeight * aspect)
+            val shape = RoundedCornerShape(16.dp)
+            // Minimum sizes are thumb sizes on the real (full-size) driving screen
+            val realW = cfg.screenWidthDp - PAD_X_DP
+            val realH = cfg.screenHeightDp - PAD_Y_DP
+            screen(
+                draft.value,
+                Modifier.size(w, w / aspect).clip(shape).border(1.dp, Palette.PanelBorder, shape),
+            ) { cw, ch -> EditLayer(draft, selected, bad, cw, ch, realW, realH) }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.EditLayer(
+    draft: MutableState<Layout>,
+    selected: MutableState<Control?>,
+    bad: Set<Control>,
+    w: Dp,
+    h: Dp,
+    realW: Float,
+    realH: Float,
+) {
+    var guides by remember { mutableStateOf(Snap(Box01(0f, 0f, 0f, 0f), emptyList(), emptyList())) }
+
+    Box(
+        Modifier
+            .matchParentSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val sw = size.width.toFloat()
+                    val sh = size.height.toFloat()
+                    val handle = 28.dp.toPx()
+                    val layout = draft.value
+                    val topFirst = Control.entries.reversed()
+                    // The selected control's corner wins, then any corner, then whatever is under the finger
+                    val corner = (listOfNotNull(selected.value) + topFirst).firstOrNull { c ->
+                        val b = layout.getValue(c)
+                        abs(down.position.x - b.right * sw) < handle && abs(down.position.y - b.bottom * sh) < handle
+                    }
+                    val target = corner ?: topFirst.firstOrNull {
+                        layout.getValue(it).contains(down.position.x / sw, down.position.y / sh)
+                    }
+                    selected.value = target
+                    val start = target?.let { layout.getValue(it) }
+                    val others = layout.filterKeys { it != target }.values
+                    val tx = 8.dp.toPx() / sw
+                    val ty = 8.dp.toPx() / sh
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        if (!change.pressed) break
+                        if (target == null || start == null) continue
+                        val dx = (change.position.x - down.position.x) / sw
+                        val dy = (change.position.y - down.position.y) / sh
+                        val snap = if (corner != null) {
+                            snapResize(start, dx, dy, others, tx, ty,
+                                minW = target.minDp.first / realW, minH = target.minDp.second / realH)
+                        } else snapMove(start, dx, dy, others, tx, ty)
+                        draft.value = draft.value + (target to snap.box)
+                        guides = snap
+                    }
+                    guides = guides.copy(guidesX = emptyList(), guidesY = emptyList())
+                }
+            }
+            .drawBehind {
+                val r = 12.dp.toPx()
+                draft.value.forEach { (c, b) ->
+                    val tl = Offset(b.x * size.width, b.y * size.height)
+                    val sz = Size(b.w * size.width, b.h * size.height)
+                    val isBad = c in bad
+                    val isSel = c == selected.value
+                    val line = when { isBad -> Palette.Red; isSel -> Palette.Cyan; else -> Color.White.copy(alpha = 0.35f) }
+                    val fill = when { isBad -> Palette.Red.copy(alpha = 0.25f); isSel -> Palette.Cyan.copy(alpha = 0.10f); else -> Color.Black.copy(alpha = 0.30f) }
+                    drawRoundRect(fill, tl, sz, CornerRadius(r))
+                    drawRoundRect(line, tl, sz, CornerRadius(r), style = Stroke((if (isSel || isBad) 2 else 1).dp.toPx()))
+                    if (isSel) drawCircle(Palette.Cyan, 7.dp.toPx(), Offset(tl.x + sz.width, tl.y + sz.height))
+                }
+                val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                guides.guidesX.forEach { gx ->
+                    drawLine(Palette.Cyan, Offset(gx * size.width, 0f), Offset(gx * size.width, size.height), 1.dp.toPx(), pathEffect = dash)
+                }
+                guides.guidesY.forEach { gy ->
+                    drawLine(Palette.Cyan, Offset(0f, gy * size.height), Offset(size.width, gy * size.height), 1.dp.toPx(), pathEffect = dash)
+                }
+            }
+    ) {
+        draft.value.forEach { (c, b) ->
+            Text(
+                c.label,
+                fontFamily = Condensed, fontSize = 10.sp, letterSpacing = 1.sp, maxLines = 1,
+                color = if (c in bad) Palette.Red else if (c == selected.value) Palette.Cyan else Palette.TextDim,
+                modifier = Modifier.offset(w * b.x + 8.dp, h * b.y + 5.dp)
+            )
+        }
+    }
+}
