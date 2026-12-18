@@ -101,25 +101,57 @@ fun snapMove(start: Box01, dx: Float, dy: Float, others: Collection<Box01>, tx: 
     return Snap(start.copy(x = x, y = y), listOfNotNull(sx?.second), listOfNotNull(sy?.second))
 }
 
-/** Drag the bottom-right corner by (dw, dh): snap the edge to nearby edges, or the size to another control's size. */
+/** Which sides of a box a resize drag moves. */
+data class Edges(val left: Boolean = false, val right: Boolean = false, val top: Boolean = false, val bottom: Boolean = false) {
+    val any get() = left || right || top || bottom
+}
+
+/** One axis of a resize growing towards 1: new size and the guide it lined up with, if any. */
+private fun resizeAxis(pos: Float, size: Float, d: Float, edges: List<Float>, sizes: List<Float>, t: Float, min: Float): Pair<Float, Float?> {
+    val max = 1f - pos
+    val lo = min.coerceAtMost(max)
+    val raw = (size + d).coerceIn(lo, max)
+    val byEdge = nearest(listOf(pos + raw), edges, t)
+    val bySize = nearest(listOf(raw), sizes, t)
+    val snapped = when {
+        byEdge != null && (bySize == null || abs(byEdge.first) <= abs(bySize.first)) -> raw + byEdge.first to byEdge.second
+        bySize != null -> raw + bySize.first to null
+        else -> raw to null
+    }
+    val s = snapped.first.coerceIn(lo, max)
+    return s to snapped.second.takeIf { s == snapped.first }
+}
+
+/**
+ * Drag the given [edges] by (dx, dy): each moving side snaps to nearby edges, or the size to another
+ * control's size. A left/top drag is the same maths mirrored, so the opposite side stays put.
+ */
+fun snapResizeEdges(
+    start: Box01, dx: Float, dy: Float, edges: Edges, others: Collection<Box01>,
+    tx: Float, ty: Float, minW: Float, minH: Float,
+): Snap {
+    var b = start
+    var gx: Float? = null
+    var gy: Float? = null
+    val xs = xTargets(others); val ws = others.map { it.w }
+    val ys = yTargets(others); val hs = others.map { it.h }
+    if (edges.right) {
+        val (w, g) = resizeAxis(b.x, b.w, dx, xs, ws, tx, minW); b = b.copy(w = w); gx = g
+    } else if (edges.left) {
+        val (w, g) = resizeAxis(1f - b.right, b.w, -dx, xs.map { 1f - it }, ws, tx, minW)
+        b = b.copy(x = b.right - w, w = w); gx = g?.let { 1f - it }
+    }
+    if (edges.bottom) {
+        val (h, g) = resizeAxis(b.y, b.h, dy, ys, hs, ty, minH); b = b.copy(h = h); gy = g
+    } else if (edges.top) {
+        val (h, g) = resizeAxis(1f - b.bottom, b.h, -dy, ys.map { 1f - it }, hs, ty, minH)
+        b = b.copy(y = b.bottom - h, h = h); gy = g?.let { 1f - it }
+    }
+    return Snap(b, listOfNotNull(gx), listOfNotNull(gy))
+}
+
+/** Drag the bottom-right corner by (dw, dh). */
 fun snapResize(
     start: Box01, dw: Float, dh: Float, others: Collection<Box01>,
     tx: Float, ty: Float, minW: Float, minH: Float,
-): Snap {
-    fun axis(pos: Float, size: Float, d: Float, edges: List<Float>, sizes: List<Float>, t: Float, min: Float): Pair<Float, Float?> {
-        val max = 1f - pos
-        val raw = (size + d).coerceIn(min.coerceAtMost(max), max)
-        val byEdge = nearest(listOf(pos + raw), edges, t)
-        val bySize = nearest(listOf(raw), sizes, t)
-        val snapped = when {
-            byEdge != null && (bySize == null || abs(byEdge.first) <= abs(bySize.first)) -> raw + byEdge.first to byEdge.second
-            bySize != null -> raw + bySize.first to null
-            else -> raw to null
-        }
-        val s = snapped.first.coerceIn(min.coerceAtMost(max), max)
-        return s to snapped.second.takeIf { s == snapped.first }
-    }
-    val (w, gx) = axis(start.x, start.w, dw, xTargets(others), others.map { it.w }, tx, minW)
-    val (h, gy) = axis(start.y, start.h, dh, yTargets(others), others.map { it.h }, ty, minH)
-    return Snap(start.copy(w = w, h = h), listOfNotNull(gx), listOfNotNull(gy))
-}
+): Snap = snapResizeEdges(start, dw, dh, Edges(right = true, bottom = true), others, tx, ty, minW, minH)

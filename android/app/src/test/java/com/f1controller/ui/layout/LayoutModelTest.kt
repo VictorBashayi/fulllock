@@ -82,4 +82,23 @@ class LayoutModelTest {
         assertEquals(d[Control.THROTTLE], s[Control.BRAKE])
         assertEquals(d - Control.BRAKE - Control.THROTTLE, s - Control.BRAKE - Control.THROTTLE)
     }
+
+    @Test
+    fun leftEdgeResizeKeepsRightEdge() {
+        val start = Box01(0.4f, 0.4f, 0.2f, 0.2f)
+        val grow = snapResizeEdges(start, -0.1f, 0f, Edges(left = true), emptyList(), 0.001f, 0.001f, 0.05f, 0.05f)
+        assertEquals(0.3f, grow.box.x, 1e-5f); assertEquals(0.3f, grow.box.w, 1e-5f)
+        val past = snapResizeEdges(start, -1f, 0f, Edges(left = true), emptyList(), 0.001f, 0.001f, 0.05f, 0.05f)
+        assertEquals(0f, past.box.x, 1e-5f); assertEquals(0.6f, past.box.right, 1e-5f)
+        val tiny = snapResizeEdges(start, 1f, 0f, Edges(left = true), emptyList(), 0.001f, 0.001f, 0.05f, 0.05f)
+        assertEquals(0.05f, tiny.box.w, 1e-5f); assertEquals(0.6f, tiny.box.right, 1e-5f)
+    }
+
+    @Test
+    fun topEdgeSnapsToNeighbourBottom() {
+        val other = Box01(0f, 0f, 1f, 0.3f)
+        val s = snapResizeEdges(Box01(0.4f, 0.5f, 0.2f, 0.2f), 0f, -0.195f, Edges(top = true), listOf(other), 0.01f, 0.01f, 0.05f, 0.05f)
+        assertEquals(0.3f, s.box.y, 1e-5f); assertEquals(0.7f, s.box.bottom, 1e-5f)
+        assertEquals(listOf(0.3f), s.guidesY)
+    }
 }

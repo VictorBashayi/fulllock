@@ -119,12 +119,13 @@ private fun BoxScope.EditLayer(
                     val handle = 28.dp.toPx() / scale
                     val layout = draft.value
                     val topFirst = Control.entries.reversed()
-                    // Only the selected control shows a corner handle, so only its corner resizes
-                    val corner = listOfNotNull(selected.value).firstOrNull { c ->
-                        val b = layout.getValue(c)
-                        abs(down.position.x - b.right * sw) < handle && abs(down.position.y - b.bottom * sh) < handle
-                    }
-                    val target = corner ?: topFirst.firstOrNull {
+                    // Edges and corners of the selected control resize it; the inner band is at most a third of
+                    // the control, so a small one can still be grabbed in the middle and moved
+                    val edges = selected.value?.let { c ->
+                        edgesAt(layout.getValue(c), down.position.x, down.position.y, sw, sh, handle)
+                    } ?: Edges()
+                    val resizing = if (edges.any) selected.value else null
+                    val target = resizing ?: topFirst.firstOrNull {
                         layout.getValue(it).contains(down.position.x / sw, down.position.y / sh)
                     }
                     selected.value = target
@@ -140,8 +141,8 @@ private fun BoxScope.EditLayer(
                         if (target == null || start == null) continue
                         val dx = (change.position.x - down.position.x) / sw
                         val dy = (change.position.y - down.position.y) / sh
-                        val snap = if (corner != null) {
-                            snapResize(start, dx, dy, others, tx, ty,
+                        val snap = if (resizing != null) {
+                            snapResizeEdges(start, dx, dy, edges, others, tx, ty,
                                 minW = target.minDp.first / realW, minH = target.minDp.second / realH)
                         } else snapMove(start, dx, dy, others, tx, ty)
                         draft.value = draft.value + (target to snap.box)
@@ -161,7 +162,20 @@ private fun BoxScope.EditLayer(
                     val fill = when { isBad -> Palette.Red.copy(alpha = 0.25f); isSel -> Palette.Cyan.copy(alpha = 0.10f); else -> Color.Black.copy(alpha = 0.30f) }
                     drawRoundRect(fill, tl, sz, CornerRadius(r))
                     drawRoundRect(line, tl, sz, CornerRadius(r), style = Stroke((if (isSel || isBad) 2 else 1).dp.toPx()))
-                    if (isSel) drawCircle(Palette.Cyan, 9.dp.toPx() / scale, Offset(tl.x + sz.width, tl.y + sz.height))
+                    if (isSel) {
+                        // Corner dots and edge bars: every side of the selected control can be dragged
+                        val dot = 7.dp.toPx() / scale
+                        val bar = 22.dp.toPx() / scale
+                        val thick = 5.dp.toPx() / scale
+                        for (cx in listOf(tl.x, tl.x + sz.width)) for (cy in listOf(tl.y, tl.y + sz.height))
+                            drawCircle(Palette.Cyan, dot, Offset(cx, cy))
+                        val mx = tl.x + sz.width / 2
+                        val my = tl.y + sz.height / 2
+                        for (cy in listOf(tl.y, tl.y + sz.height))
+                            drawLine(Palette.Cyan, Offset(mx - bar / 2, cy), Offset(mx + bar / 2, cy), thick)
+                        for (cx in listOf(tl.x, tl.x + sz.width))
+                            drawLine(Palette.Cyan, Offset(cx, my - bar / 2), Offset(cx, my + bar / 2), thick)
+                    }
                 }
                 val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
                 guides.guidesX.forEach { gx ->
@@ -181,4 +195,18 @@ private fun BoxScope.EditLayer(
             )
         }
     }
+}
+
+/** Which sides of [b] a touch at (px, py) grabs: [band] outside the box, at most a third of it inside. */
+private fun edgesAt(b: Box01, px: Float, py: Float, sw: Float, sh: Float, band: Float): Edges {
+    val l = b.x * sw; val r = b.right * sw; val t = b.y * sh; val btm = b.bottom * sh
+    val inX = minOf(band, (r - l) / 3); val inY = minOf(band, (btm - t) / 3)
+    val withinY = py in (t - band)..(btm + band)
+    val withinX = px in (l - band)..(r + band)
+    return Edges(
+        left = withinY && px in (l - band)..(l + inX),
+        right = withinY && px in (r - inX)..(r + band),
+        top = withinX && py in (t - band)..(t + inY),
+        bottom = withinX && py in (btm - inY)..(btm + band),
+    )
 }
