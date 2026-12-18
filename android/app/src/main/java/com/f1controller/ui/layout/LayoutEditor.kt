@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -75,10 +76,19 @@ fun LayoutEditor(
             // Minimum sizes are thumb sizes on the real (full-size) driving screen
             val realW = cfg.screenWidthDp - PAD_X_DP
             val realH = cfg.screenHeightDp - PAD_Y_DP
-            screen(
-                draft.value,
+            // Lay the screen out at full size and scale the picture, so text and padding shrink with it
+            val scale = w.value / cfg.screenWidthDp
+            Box(
                 Modifier.size(w, w / aspect).clip(shape).border(1.dp, Palette.PanelBorder, shape),
-            ) { cw, ch -> EditLayer(draft, selected, bad, cw, ch, realW, realH) }
+                contentAlignment = Alignment.Center
+            ) {
+                screen(
+                    draft.value,
+                    Modifier
+                        .requiredSize(cfg.screenWidthDp.dp, cfg.screenHeightDp.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale },
+                ) { cw, ch -> EditLayer(draft, selected, bad, cw, ch, realW, realH, scale) }
+            }
         }
     }
 }
@@ -92,6 +102,7 @@ private fun BoxScope.EditLayer(
     h: Dp,
     realW: Float,
     realH: Float,
+    scale: Float,
 ) {
     var guides by remember { mutableStateOf(Snap(Box01(0f, 0f, 0f, 0f), emptyList(), emptyList())) }
 
@@ -104,11 +115,12 @@ private fun BoxScope.EditLayer(
                     down.consume()
                     val sw = size.width.toFloat()
                     val sh = size.height.toFloat()
-                    val handle = 28.dp.toPx()
+                    // Touch sizes are in on-screen dp; this layer is drawn scaled down
+                    val handle = 28.dp.toPx() / scale
                     val layout = draft.value
                     val topFirst = Control.entries.reversed()
-                    // The selected control's corner wins, then any corner, then whatever is under the finger
-                    val corner = (listOfNotNull(selected.value) + topFirst).firstOrNull { c ->
+                    // Only the selected control shows a corner handle, so only its corner resizes
+                    val corner = listOfNotNull(selected.value).firstOrNull { c ->
                         val b = layout.getValue(c)
                         abs(down.position.x - b.right * sw) < handle && abs(down.position.y - b.bottom * sh) < handle
                     }
@@ -118,8 +130,8 @@ private fun BoxScope.EditLayer(
                     selected.value = target
                     val start = target?.let { layout.getValue(it) }
                     val others = layout.filterKeys { it != target }.values
-                    val tx = 8.dp.toPx() / sw
-                    val ty = 8.dp.toPx() / sh
+                    val tx = 8.dp.toPx() / scale / sw
+                    val ty = 8.dp.toPx() / scale / sh
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -149,7 +161,7 @@ private fun BoxScope.EditLayer(
                     val fill = when { isBad -> Palette.Red.copy(alpha = 0.25f); isSel -> Palette.Cyan.copy(alpha = 0.10f); else -> Color.Black.copy(alpha = 0.30f) }
                     drawRoundRect(fill, tl, sz, CornerRadius(r))
                     drawRoundRect(line, tl, sz, CornerRadius(r), style = Stroke((if (isSel || isBad) 2 else 1).dp.toPx()))
-                    if (isSel) drawCircle(Palette.Cyan, 7.dp.toPx(), Offset(tl.x + sz.width, tl.y + sz.height))
+                    if (isSel) drawCircle(Palette.Cyan, 9.dp.toPx() / scale, Offset(tl.x + sz.width, tl.y + sz.height))
                 }
                 val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
                 guides.guidesX.forEach { gx ->
