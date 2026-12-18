@@ -132,4 +132,22 @@ class LayoutModelTest {
         assertEquals(0.3f, s.box.y, 1e-5f); assertEquals(0.7f, s.box.bottom, 1e-5f)
         assertEquals(listOf(0.3f), s.guidesY)
     }
+
+    @Test
+    fun scaleKeepsCentreAndShape() {
+        val b = scaleBox(Box01(0.4f, 0.4f, 0.2f, 0.1f), 1.5f, 0.05f, 0.05f)
+        assertEquals(0.5f, b.x + b.w / 2, 1e-5f); assertEquals(0.45f, b.y + b.h / 2, 1e-5f)
+        assertEquals(0.3f, b.w, 1e-5f); assertEquals(0.15f, b.h, 1e-5f)
+    }
+
+    @Test
+    fun scaleStopsAtMinimumAndStaysOnScreen() {
+        val small = scaleBox(Box01(0.4f, 0.4f, 0.2f, 0.1f), 0.1f, 0.05f, 0.05f)
+        assertEquals(0.1f, small.w, 1e-5f); assertEquals(0.05f, small.h, 1e-5f)
+        val corner = scaleBox(Box01(0.9f, 0.9f, 0.1f, 0.1f), 2f, 0.05f, 0.05f)
+        assertEquals(1f, corner.right, 1e-5f); assertEquals(1f, corner.bottom, 1e-5f)
+        assertEquals(0.2f, corner.w, 1e-5f)
+        val huge = scaleBox(Box01(0.4f, 0.4f, 0.2f, 0.5f), 10f, 0.05f, 0.05f)
+        assertEquals(1f, huge.h, 1e-5f); assertEquals(0f, huge.y, 1e-5f)
+    }
 }

@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.f1controller.ui.settings.OutlinePill
 import com.f1controller.ui.settings.PrimaryPill
+import com.f1controller.ui.settings.PaletteSlider
+import androidx.compose.ui.text.font.FontFamily
+import kotlin.math.roundToInt
 import com.f1controller.ui.theme.Condensed
 import com.f1controller.ui.theme.Palette
 import kotlin.math.abs
@@ -47,6 +50,10 @@ fun LayoutEditor(
     val cfg = LocalConfiguration.current
     val contentAspect = contentAspect(cfg.screenWidthDp, cfg.screenHeightDp)
     val bad = overlapping(draft.value, contentAspect)
+    // Minimum sizes are thumb sizes on the real (full-size) driving screen
+    val realW = cfg.screenWidthDp - PAD_X_DP
+    val realH = cfg.screenHeightDp - PAD_Y_DP
+    val defaults = remember(contentAspect) { defaultLayout(contentAspect) }
 
     Column(Modifier.fillMaxSize().background(Palette.BgEdge)) {
         Row(
@@ -54,8 +61,27 @@ fun LayoutEditor(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Layout", fontFamily = Condensed, fontSize = 20.sp, color = Palette.Text)
-            Spacer(Modifier.weight(1f))
+            val sel = selected.value
+            if (sel == null) {
+                Text("Layout", fontFamily = Condensed, fontSize = 20.sp, color = Palette.Text)
+                Spacer(Modifier.weight(1f))
+            } else {
+                // Size slider, as in the big mobile HUD editors: 100% = the default size
+                val cur = draft.value.getValue(sel)
+                val pct = cur.w / defaults.getValue(sel).w
+                Text(sel.label, fontFamily = Condensed, fontSize = 16.sp, color = Palette.Cyan,
+                    maxLines = 1, modifier = Modifier.widthIn(min = 72.dp))
+                Box(Modifier.weight(1f)) {
+                    PaletteSlider(pct.coerceIn(MIN_PCT, MAX_PCT), MIN_PCT..MAX_PCT) { v ->
+                        val now = draft.value.getValue(sel)
+                        val f = v / (now.w / defaults.getValue(sel).w)
+                        draft.value = draft.value + (sel to scaleBox(now, f,
+                            sel.minDp.first / realW, sel.minDp.second / realH))
+                    }
+                }
+                Text("${(pct * 100).roundToInt()}%", fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                    color = Palette.Text, modifier = Modifier.widthIn(min = 44.dp))
+            }
             OutlinePill("Reset") {
                 draft.value = defaultLayout(contentAspect).let { if (swapped) swapPedals(it) else it }
                 selected.value = null
@@ -70,9 +96,6 @@ fun LayoutEditor(
             val aspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp
             val w = minOf(maxWidth, maxHeight * aspect)
             val shape = RoundedCornerShape(16.dp)
-            // Minimum sizes are thumb sizes on the real (full-size) driving screen
-            val realW = cfg.screenWidthDp - PAD_X_DP
-            val realH = cfg.screenHeightDp - PAD_Y_DP
             // Lay the screen out at full size and scale the picture, so text and padding shrink with it
             val scale = w.value / cfg.screenWidthDp
             Box(
@@ -89,6 +112,9 @@ fun LayoutEditor(
         }
     }
 }
+
+private const val MIN_PCT = 0.5f
+private const val MAX_PCT = 2.5f
 
 @Composable
 private fun BoxScope.EditLayer(

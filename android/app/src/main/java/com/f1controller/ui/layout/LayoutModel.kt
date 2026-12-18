@@ -212,6 +212,19 @@ fun snapResizeEdges(
     return Snap(b, listOfNotNull(gx), listOfNotNull(gy))
 }
 
+/**
+ * The Size slider: scale [b] by [factor] around its centre, keeping its shape, never below the
+ * minimum or bigger than the screen, then nudged back on screen.
+ */
+fun scaleBox(b: Box01, factor: Float, minW: Float, minH: Float): Box01 {
+    val f = factor.coerceIn(maxOf(minW / b.w, minH / b.h), minOf(1f / b.w, 1f / b.h))
+    val w = b.w * f
+    val h = b.h * f
+    val x = (b.x + b.w / 2 - w / 2).coerceIn(0f, 1f - w)
+    val y = (b.y + b.h / 2 - h / 2).coerceIn(0f, 1f - h)
+    return Box01(x, y, w, h)
+}
+
 /** Drag the bottom-right corner by (dw, dh). */
 fun snapResize(
     start: Box01, dw: Float, dh: Float, others: Collection<Box01>,
