@@ -37,7 +37,7 @@ public sealed class Ds4Reader
     private int _rumble;
     private int _rumbleSent = -1;
 
-    /// <summary>Ask for rumble. Sent from the read thread on its next report. USB only.</summary>
+    /// <summary>Ask for rumble. Sent from the read thread on its next report (USB or Bluetooth).</summary>
     public void SetRumble(byte heavy, byte light) => Volatile.Write(ref _rumble, heavy << 8 | light);
 
     // HID reads block, so the loop gets its own thread instead of the caller's
@@ -96,8 +96,11 @@ public sealed class Ds4Reader
 
     private void SendRumbleIfChanged(HidStream stream, int wanted)
     {
-        if (IsBluetooth || wanted == _rumbleSent) return;
-        stream.Write(Ds4Output.UsbRumble((byte)(wanted >> 8), (byte)wanted));
+        if (wanted == _rumbleSent) return;
+        byte heavy = (byte)(wanted >> 8), light = (byte)wanted;
+        stream.Write(IsBluetooth
+            ? Ds4Output.BtRumble(heavy, light, stream.Device.GetMaxOutputReportLength())
+            : Ds4Output.UsbRumble(heavy, light));
         _rumbleSent = wanted;
     }
 
