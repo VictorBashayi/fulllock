@@ -2,8 +2,8 @@ package com.f1controller.ui
 
 import com.f1controller.ui.theme.Condensed
 import com.f1controller.ui.theme.Palette
-import com.f1controller.ui.settings.Pedal
-import com.f1controller.ui.settings.pedalSlots
+import com.f1controller.ui.layout.Control
+import com.f1controller.ui.layout.Layout
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
@@ -88,9 +88,6 @@ private const val BTN_B = 0x2000
 private const val BTN_X = 0x4000
 private const val BTN_Y = 0x8000
 
-/** Pedal height as a fraction of the main row; they stay pinned to the bottom. */
-private const val PEDAL_HEIGHT = 0.72f
-
 @Composable
 fun ControllerScreen(
     transport: UdpTransport,
@@ -101,6 +98,10 @@ fun ControllerScreen(
     onOpenSettings: () -> Unit,
     pairingStatus: PairingStatus,
     onRepair: () -> Unit,
+    layout: Layout = pedalSettings.layout,
+    modifier: Modifier = Modifier,
+    /** Edit mode draws its touch layer here, in the same box (content width, height) as the controls. */
+    overlay: (@Composable BoxScope.(Dp, Dp) -> Unit)? = null,
 ) {
     val tState by transport.state.collectAsState()
     // Null until the receiver forwards game telemetry (game running with UDP telemetry on)
@@ -138,148 +139,121 @@ fun ControllerScreen(
         }
     }
 
-    val gap = 12.dp
+    // Swap sides trades the pedals' boxes; a pedal held across a swap would otherwise stay pressed
+    LaunchedEffect(pedalSettings.swapPedals) {
+        brakeVal = 0f; throttleVal = 0f
+        transport.brake = 0; transport.throttle = 0
+    }
 
-    Column(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .fillMaxSize()
             .background(Brush.radialGradient(listOf(Palette.BgCenter, Palette.BgEdge)))
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(gap)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // ---- Top row ----
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(0.27f),
-            horizontalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                GearButton(up = false, BTN_GEAR_DOWN, buttonMask, onButton, Modifier.weight(1.35f))
-                PanelButton(BTN_ERS, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight()) { pressed ->
-                    val g = game
-                    val overtake = g?.ersMode == 3
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("ERS", fontFamily = Condensed, fontSize = 30.sp,
-                            color = if (pressed || overtake) Palette.Yellow else Palette.Text)
-                        Text(
-                            if (g == null) "DEPLOY" else "${g.ersPct}% · ${ersModeName(g.ersMode)}",
-                            fontFamily = Condensed, fontSize = 11.sp, letterSpacing = 2.sp,
-                            color = if (overtake) Palette.Yellow else Palette.TextDim
-                        )
-                    }
-                }
-            }
-            Column(
-                Modifier.weight(0.28f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    PillButton("BACK", BTN_BACK, buttonMask, onButton, Palette.Text)
-                    PillButton("START", BTN_START, buttonMask, onButton, Palette.Cyan)
-                }
-                race?.let { InfoStrip(it) }
-            }
-            Row(Modifier.weight(0.36f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                DrsButton(game, buttonMask, onButton, Modifier.weight(1.2f).fillMaxHeight())
-                GearButton(up = true, BTN_GEAR_UP, buttonMask, onButton, Modifier.weight(1.35f))
-            }
-        }
-
-        // Swap sides mirrors only the pedals; each keeps its own colour, label and transport field
-        val slots = pedalSlots(pedalSettings.swapPedals)
-        LaunchedEffect(pedalSettings.swapPedals) {
-            // A pedal held across a swap would otherwise stay pressed
-            brakeVal = 0f; throttleVal = 0f
-            transport.brake = 0; transport.throttle = 0
-        }
-        @Composable
-        fun RowScope.PedalSlot(pedal: Pedal) = when (pedal) {
-            Pedal.BRAKE -> VerticalPedal(
-                label = "BRAKE",
-                value = brakeVal,
-                onValueChanged = {
-                    brakeVal = it
-                    transport.brake = (it * 255f).toInt()
-                },
-                color = Palette.Red,
-                asButton = pedalSettings.brakeAsButton,
-                modifier = Modifier.weight(0.14f).fillMaxHeight(PEDAL_HEIGHT).align(Alignment.Bottom)
-            )
-            Pedal.THROTTLE -> VerticalPedal(
-                label = "THROTTLE",
-                value = throttleVal,
-                onValueChanged = {
-                    throttleVal = it
-                    transport.throttle = (it * 255f).toInt()
-                },
-                color = Palette.Cyan,
-                asButton = pedalSettings.throttleAsButton,
-                modifier = Modifier.weight(0.14f).fillMaxHeight(PEDAL_HEIGHT).align(Alignment.Bottom)
-            )
-        }
-
-        // ---- Main row ----
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(0.73f),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PedalSlot(slots.first)
-            Box(Modifier.weight(0.23f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                DPad(buttonMask, onButton)
-            }
-            Column(
-                Modifier.weight(0.26f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val w = maxWidth
+            val h = maxHeight
+            Control.entries.forEach { c ->
+                val b = layout.getValue(c)
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .pointerInput(Unit) { detectTapGestures { centerPage = (centerPage + 1) % 3 } },
+                    Modifier.offset(w * b.x, h * b.y).size(w * b.w, h * b.h),
                     contentAlignment = Alignment.Center
                 ) {
-                    when (centerPage) {
-                        0 -> SteeringWheel(
-                            angle = angle,
-                            lockAngleDeg = lockAngleDeg(),
-                            // Without telemetry the LEDs follow the throttle pedal instead
-                            revLevel = game?.let { it.revLightsPct / 100f } ?: throttleVal,
-                            gearText = game?.let { gearName(it.gear) } ?: "–",
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        1 -> PbView(race?.trackId ?: -1, pbs)
-                        else -> TimingView(race)
-                    }
-                    // Engineer calls sit on top of the centre view; it's the biggest free space
-                    Crossfade(
-                        targetState = radioCall,
-                        label = "engineer",
-                        modifier = Modifier.align(Alignment.TopCenter).offset(y = (-10).dp)
-                    ) { call ->
-                        if (call != null) EngineerBanner(call)
-                    }
-                }
-                Text(
-                    text = game?.let { "${angle.toInt()}°  ·  ${it.speedKph} km/h" } ?: "${angle.toInt()}°",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 16.sp,
-                    color = Palette.TextDim
-                )
-                PageDots(centerPage, count = 3)
-                if (pairingStatus != PairingStatus.PAIRED) {
-                    Text(pairingStatusText(pairingStatus), fontSize = 11.sp, color = Palette.Yellow)
-                    if (pairingStatus == PairingStatus.CODE_CHANGED || pairingStatus == PairingStatus.NEEDS_PAIRING)
-                        TextButton(onClick = onRepair, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text(if (pairingStatus == PairingStatus.CODE_CHANGED) "Re-pair" else "Pair", fontSize = 12.sp)
+                    val fill = Modifier.fillMaxSize()
+                    when (c) {
+                        Control.GEAR_DOWN -> GearButton(up = false, BTN_GEAR_DOWN, buttonMask, onButton, fill)
+                        Control.GEAR_UP -> GearButton(up = true, BTN_GEAR_UP, buttonMask, onButton, fill)
+                        Control.ERS -> PanelButton(BTN_ERS, buttonMask, onButton, fill) { pressed ->
+                            val g = game
+                            val overtake = g?.ersMode == 3
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("ERS", fontFamily = Condensed, fontSize = 30.sp,
+                                    color = if (pressed || overtake) Palette.Yellow else Palette.Text)
+                                Text(
+                                    if (g == null) "DEPLOY" else "${g.ersPct}% · ${ersModeName(g.ersMode)}",
+                                    fontFamily = Condensed, fontSize = 11.sp, letterSpacing = 2.sp,
+                                    color = if (overtake) Palette.Yellow else Palette.TextDim
+                                )
+                            }
                         }
+                        Control.DRS -> DrsButton(game, buttonMask, onButton, fill)
+                        Control.BACK -> PillButton("BACK", BTN_BACK, buttonMask, onButton, Palette.Text, fill)
+                        Control.START -> PillButton("START", BTN_START, buttonMask, onButton, Palette.Cyan, fill)
+                        Control.INFO -> race?.let { InfoStrip(it) }
+                        Control.DPAD -> DPad(buttonMask, onButton)
+                        Control.FACE -> FaceButtons(buttonMask, onButton)
+                        Control.BRAKE -> VerticalPedal(
+                            label = "BRAKE",
+                            value = brakeVal,
+                            onValueChanged = {
+                                brakeVal = it
+                                transport.brake = (it * 255f).toInt()
+                            },
+                            color = Palette.Red,
+                            asButton = pedalSettings.brakeAsButton,
+                            modifier = fill
+                        )
+                        Control.THROTTLE -> VerticalPedal(
+                            label = "THROTTLE",
+                            value = throttleVal,
+                            onValueChanged = {
+                                throttleVal = it
+                                transport.throttle = (it * 255f).toInt()
+                            },
+                            color = Palette.Cyan,
+                            asButton = pedalSettings.throttleAsButton,
+                            modifier = fill
+                        )
+                        Control.CENTER -> Column(fill, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .pointerInput(Unit) { detectTapGestures { centerPage = (centerPage + 1) % 3 } },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when (centerPage) {
+                                    0 -> SteeringWheel(
+                                        angle = angle,
+                                        lockAngleDeg = lockAngleDeg(),
+                                        // Without telemetry the LEDs follow the throttle pedal instead
+                                        revLevel = game?.let { it.revLightsPct / 100f } ?: throttleVal,
+                                        gearText = game?.let { gearName(it.gear) } ?: "–",
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    1 -> PbView(race?.trackId ?: -1, pbs)
+                                    else -> TimingView(race)
+                                }
+                                // Engineer calls sit on top of the centre view; it's the biggest free space
+                                Crossfade(
+                                    targetState = radioCall,
+                                    label = "engineer",
+                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-10).dp)
+                                ) { call ->
+                                    if (call != null) EngineerBanner(call)
+                                }
+                            }
+                            Text(
+                                text = game?.let { "${angle.toInt()}°  ·  ${it.speedKph} km/h" } ?: "${angle.toInt()}°",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 16.sp,
+                                color = Palette.TextDim
+                            )
+                            PageDots(centerPage, count = 3)
+                            if (pairingStatus != PairingStatus.PAIRED) {
+                                Text(pairingStatusText(pairingStatus), fontSize = 11.sp, color = Palette.Yellow)
+                                if (pairingStatus == PairingStatus.CODE_CHANGED || pairingStatus == PairingStatus.NEEDS_PAIRING)
+                                    TextButton(onClick = onRepair, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                        Text(if (pairingStatus == PairingStatus.CODE_CHANGED) "Re-pair" else "Pair", fontSize = 12.sp)
+                                    }
+                            }
+                            StatusPills(tState, lockAngleDeg(), onOpenSettings)
+                        }
+                    }
                 }
-                StatusPills(tState, lockAngleDeg(), onOpenSettings)
             }
-            Box(Modifier.weight(0.23f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                FaceButtons(buttonMask, onButton)
-            }
-            PedalSlot(slots.second)
+            overlay?.invoke(this, w, h)
         }
     }
 }
@@ -427,15 +401,11 @@ private fun PillButton(
     mask: Int,
     onButton: (bit: Int, pressed: Boolean) -> Unit,
     color: Color,
+    modifier: Modifier,
 ) {
-    PanelButton(
-        bit, mask, onButton,
-        Modifier.height(48.dp).widthIn(min = 80.dp),
-        shape = RoundedCornerShape(24.dp),
-    ) { pressed ->
-        Text(label, fontFamily = Condensed, fontSize = 16.sp, letterSpacing = 3.sp,
-            color = if (pressed) Palette.Cyan else color,
-            modifier = Modifier.padding(horizontal = 20.dp))
+    PanelButton(bit, mask, onButton, modifier, shape = RoundedCornerShape(24.dp)) { pressed ->
+        Text(label, fontFamily = Condensed, fontSize = 16.sp, letterSpacing = 3.sp, maxLines = 1,
+            color = if (pressed) Palette.Cyan else color)
     }
 }
 

@@ -3,6 +3,7 @@ package com.f1controller.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.f1controller.ui.layout.defaultLayout
 
 /**
  * How each pedal responds to touch. Compose state so the controller
@@ -16,4 +17,6 @@ class PedalSettings {
     var throttleAsButton by mutableStateOf(true)
     /** Throttle on the left, brake on the right. */
     var swapPedals by mutableStateOf(false)
+    /** Where every driving-screen control sits; Swap sides has already been applied to it. */
+    var layout by mutableStateOf(defaultLayout())
 }
