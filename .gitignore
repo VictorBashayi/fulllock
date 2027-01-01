@@ -69,5 +69,5 @@ keystore.properties
 # Brainstorm companion mockups
 .superpowers/
 
-# Vosk speech model (68 MB): copied in before building, never committed
+# Vosk speech model (68 MB): the first Android build fetches it, never committed
 android/app/src/main/assets/model-en-us/

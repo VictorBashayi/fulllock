@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -74,6 +76,33 @@ android {
         }
     }
 }
+
+// The speech model for the radio button (41 MB, Apache-2.0) is too big for the repo, so the first build fetches it
+val fetchSpeechModel by tasks.registering {
+    val name = "vosk-model-small-en-us-0.15"
+    val sha256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+    val model = file("src/main/assets/model-en-us")
+    val uuid = File(model, "uuid")  // written last, so a half-unpacked model is fetched again
+    onlyIf { !uuid.exists() }
+    doLast {
+        val zip = File(temporaryDir, "model.zip")
+        val link = URI("https://alphacephei.com/vosk/models/$name.zip").toURL().openConnection()
+        link.connectTimeout = 30_000
+        link.readTimeout = 30_000
+        link.getInputStream().use { from -> zip.outputStream().use { from.copyTo(it) } }
+        val digest = MessageDigest.getInstance("SHA-256")
+        zip.forEachBlock { bytes, n -> digest.update(bytes, 0, n) }
+        val got = digest.digest().joinToString("") { "%02x".format(it) }
+        if (got != sha256) throw GradleException("The speech model download isn't the expected file (SHA-256 $got)")
+        copy {
+            from(zipTree(zip)) { eachFile { path = path.removePrefix("$name/") }; includeEmptyDirs = false }
+            into(model)
+        }
+        uuid.writeText("${name.removePrefix("vosk-model-")}\n")
+        zip.delete()
+    }
+}
+tasks.named("preBuild") { dependsOn(fetchSpeechModel) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.02.00")

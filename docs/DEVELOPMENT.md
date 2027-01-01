@@ -219,4 +219,5 @@ dotnet run --project F1Controller -- --no-vigem | Out-Host   # piped: no window,
 
 - `installer/build.ps1` builds `installer/out/FullLock-Setup-<version>.exe` and the portable zip (needs Inno Setup 6; drivers are downloaded and SHA-256-checked from `installer/drivers.json`).
 - Android release signing reads `FULLLOCK_KEYSTORE`, `FULLLOCK_KEYSTORE_PASSWORD`, `FULLLOCK_KEY_ALIAS`, `FULLLOCK_KEY_PASSWORD` from the environment or `android/keystore.properties` (see `keystore.properties.example`). Without them `assembleRelease` produces an unsigned APK.
+- The first Android build downloads the radio button's speech model (41 MB) into `android/app/src/main/assets/model-en-us` and checks its SHA-256. Later builds reuse it.
 - The version lives in `VERSION` only. Pushing tag `v<VERSION>` runs `.github/workflows/release.yml`, which creates a **draft** GitHub release with the installer, zip, APK and `SHA256SUMS.txt`.
