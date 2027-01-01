@@ -13,7 +13,7 @@ public enum Topic : byte
     CarReport = 21, CarPace = 22, CarSectors = 23, CarBattery = 24, Stops = 25, CarPenalties = 26, CarDamage = 27,
     CarBest = 28, FastestLap = 29, FieldTyres = 30, StopsAhead = 31, Undercut = 32, NextTyre = 33, Delta = 34,
     SectorTimes = 35, BestSectors = 36, Places = 37, Brakes = 38, Engine = 39, TrackTemp = 40, Drs = 41,
-    CarsRunning = 42, LapValid = 43, Pressures = 44, Traffic = 45, Pace = 46, PitTime = 47,
+    CarsRunning = 42, LapValid = 43, Pressures = 44, Traffic = 45, Pace = 46, PitTime = 47, SectorGain = 48,
 }
 
 /// <summary>P1 to P22 are PositionBase + 1 to 22; a driver is DriverBase + the game's driver id.</summary>
@@ -63,6 +63,7 @@ public static partial class EngineerAnswers
         Topic.SectorTimes => SectorTimes(s),
         Topic.BestSectors => BestSectors(s),
         Topic.Pace => Pace(s),
+        Topic.SectorGain => SectorGain(s),
         Topic.LapValid => s.Race.Timing.Position == 0 ? NoData : s.Race.Timing.LapInvalid ? "No, this lap won't count." : "Yes, this lap counts so far.",
         >= Topic.FastestLap and <= Topic.PitTime => AboutRace((Topic)q.Topic, (Target)q.Target, s),
         Topic.Penalties => Penalties(s.Race.Timing),

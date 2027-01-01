@@ -525,11 +525,21 @@ where am i slower
 where can i find time
 where can i gain time
 where can i improve
-where am i gaining time
+how can i improve
+where can i be faster
+where can i go faster
 which sector am i losing time in
 which sector am i slow in
 how much time am i losing
 how much time did i lose
+[SECTOR_GAIN]
+where am i gaining time
+where am i gaining
+where did i gain time
+where am i faster
+where am i quicker
+where am i quick
+which sector am i gaining in
 [LAP_VALID]
 is this lap valid
 is my lap valid

@@ -8,7 +8,7 @@ enum class Topic(val code: Int) {
     CAR_BATTERY(24), STOPS(25), CAR_PENALTIES(26), CAR_DAMAGE(27), CAR_BEST(28), FASTEST_LAP(29), FIELD_TYRES(30),
     STOPS_AHEAD(31), UNDERCUT(32), NEXT_TYRE(33), DELTA(34), SECTOR_TIMES(35), BEST_SECTORS(36), PLACES(37),
     BRAKES(38), ENGINE(39), TRACK_TEMP(40), DRS(41), CARS_RUNNING(42), LAP_VALID(43), PRESSURES(44), TRAFFIC(45),
-    PACE(46), PIT_TIME(47)
+    PACE(46), PIT_TIME(47), SECTOR_GAIN(48)
 }
 
 /** A wheel or a car, as the number the PC reads. */
@@ -284,7 +284,7 @@ class QuestionParser {
             w.any("ideal", "theoretical", "possible") || w.any("best", "fastest") && w.any("sector", "sectors") || w.all("fast", "can", "go") ->
                 ask(Topic.BEST_SECTORS)
             "sectors" in w && w.any("what", "were") && !w.any("losing", "lose") || "sector" in w && w.any("times") -> ask(Topic.SECTOR_TIMES)
-            named == null && !he && !side && (w.any("fastest", "quickest") && ("my" !in w || "who" in w)) -> ask(Topic.FASTEST_LAP)
+            named == null && !he && !side && "where" !in w && (w.any("fastest", "quickest") && ("my" !in w || "who" in w)) -> ask(Topic.FASTEST_LAP)
             named == null && !he && !side && "car" !in w &&
                 ("pace" in w && me || "pace" in w && w.size <= 2 || "enough" in w && w.any("quick", "fast")) -> ask(Topic.PACE)
             "car" in w && w.any("how", "ok", "okay") && w.all { it in setOf("how", "is", "the", "my", "car", "ok", "okay", "looking") } ->
@@ -459,7 +459,11 @@ class QuestionParser {
             rain || "dry" in w -> Topic.RAIN
             w.any("wing", "floor", "diffuser") -> Topic.DAMAGE
             // "gaining time" is about lap time; with a car named it's the same as catching it.
-            (pace || w.any("slow", "slower", "find", "improve")) && w.any("where", "sector", "sectors") -> Topic.SECTOR_LOSS
+            // "where am i gaining" looks back at the lap; "where can i gain" asks where the time is
+            ("where" in w || w.all("which", "sector")) && w.any("gaining", "gain", "gained", "faster", "fastest", "quicker", "quickest", "quick") &&
+                !w.any("can", "could", "should", "losing") && !w.any("ahead", "behind", "front", "him", "he") -> Topic.SECTOR_GAIN
+            "improve" in w || "where" in w && "can" in w && w.any("faster", "fastest", "quicker", "quickest") -> Topic.SECTOR_LOSS
+            (pace || w.any("slow", "slower", "find")) && w.any("where", "sector", "sectors") -> Topic.SECTOR_LOSS
             pace && w.any("ahead", "behind", "front", "him", "he") -> Topic.CATCHING
             w.any("sector", "sectors") && !w.any("best", "fastest") || pace && "time" in w ||
                 "much" in w && w.any("losing", "lose", "lost") -> Topic.SECTOR_LOSS

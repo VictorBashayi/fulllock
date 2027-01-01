@@ -142,6 +142,22 @@ public sealed class Field
         return 0;
     }
 
+    /// <summary>The best valid time in each sector over the laps before this one; 0 = none.</summary>
+    public int[] BestSectorsBefore(int car, int lap)
+    {
+        var best = new int[3];
+        for (int n = 1; n < lap; n++)
+        {
+            var (s1, s2, s3) = Sectors(car, n);
+            if (s1 == 0) continue;
+            byte valid = History(car)[7 + (n - 1) * 11 + 10];  // bits 1 to 3: sectors 1 to 3
+            int[] times = { s1, s2, s3 };
+            for (int i = 0; i < 3; i++)
+                if ((valid & (2 << i)) != 0 && (best[i] == 0 || times[i] < best[i])) best[i] = times[i];
+        }
+        return best;
+    }
+
     public uint BestLapMs(int car)
     {
         var h = History(car);

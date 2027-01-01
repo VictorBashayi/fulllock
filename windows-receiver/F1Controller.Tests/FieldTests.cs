@@ -202,6 +202,25 @@ public class FieldTests
     }
 
     [Fact]
+    public void GainsAreAgainstTheLapsBefore()
+    {
+        var p = new Packets();
+        var h = p.History[Me];
+        for (int n = 0; n < 5; n++) h[24 + 7 + n * 11 + 10] = 15;
+        void Last(int s1, int s2) { Packets.U16(h, 7 + 4 * 11 + 4, s1); Packets.U16(h, 7 + 4 * 11 + 6, s2); Packets.U16(h, 7 + 4 * 11 + 8, 20_500); }
+        Last(29_600, 39_800);
+        Assert.Equal("Last lap you gained 0.4 in sector 1 and 0.2 in sector 2, against your best before.", Ask(Topic.SectorGain, p.Snapshot()));
+        Last(30_300, 40_000);
+        Assert.Equal("No gains last lap, but you matched your best in sector 2.", Ask(Topic.SectorGain, p.Snapshot()));
+        Last(30_300, 40_200);
+        Assert.Equal("No gains last lap. Closest was sector 2, 0.2 off your best.", Ask(Topic.SectorGain, p.Snapshot()));
+        // Corner-cutting laps are nothing to compare with
+        for (int n = 0; n < 4; n++) h[24 + 7 + n * 11 + 10] = 0;
+        Assert.Equal("I need another full lap to compare with first.", Ask(Topic.SectorGain, p.Snapshot()));
+        Assert.Equal("I need a full lap first.", Ask(Topic.SectorGain, Snapshots.Make()));
+    }
+
+    [Fact]
     public void ANewSessionForgetsTheOldCars()
     {
         var p = new Packets();

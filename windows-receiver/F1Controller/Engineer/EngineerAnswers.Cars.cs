@@ -332,6 +332,20 @@ public static partial class EngineerAnswers
         return x == default ? null : (x.S1, x.S2, x.S3);
     }
 
+    /// <summary>Where the newest lap beat every lap before it.</summary>
+    private static string SectorGain(RaceSnapshot s)
+    {
+        if (s.Field is not { } f || LastSectors(s, pitLapsToo: false) is not var (s1, s2, s3)) return "I need a full lap first.";
+        var before = f.BestSectorsBefore(f.Me, s.Race.Timing.CurrentLap - 1);
+        if (before.Contains(0)) return "I need another full lap to compare with first.";
+        var gains = new[] { before[0] - s1, before[1] - s2, before[2] - s3 }
+            .Select((ms, i) => (Sector: i + 1, Ms: ms)).OrderByDescending(x => x.Ms).ToList();
+        var better = gains.Where(g => g.Ms >= WorthSayingMs).Select(g => $"{EngineerRules.Seconds(g.Ms)} in sector {g.Sector}").ToList();
+        if (better.Count > 0) return $"Last lap you gained {Join(better)}, against your best before.";
+        return gains[0].Ms > -WorthSayingMs ? $"No gains last lap, but you matched your best in sector {gains[0].Sector}."
+            : $"No gains last lap. Closest was sector {gains[0].Sector}, {EngineerRules.Seconds(-gains[0].Ms)} off your best.";
+    }
+
     private static string BestSectors(RaceSnapshot s)
     {
         var t = s.Race.Timing;

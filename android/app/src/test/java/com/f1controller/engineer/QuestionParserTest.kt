@@ -60,7 +60,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.BEST_LAP) to listOf(
         "what's my fastest lap", "our fastest lap","my best lap", "what's my best time"),
     ask(Topic.SECTOR_LOSS) to listOf(
-        "how much are we losing", "how much time am i losing", "where are we losing time", "where am i gaining time", "where did we gain time", "where are we losing time","where am i losing time", "how was that sector", "which sector am i losing in"),
+        "how much are we losing", "how much time am i losing", "where are we losing time", "where are we losing time","where am i losing time", "how was that sector", "which sector am i losing in"),
     ask(Topic.FUEL) to listOf(
         "do i have enough fuel to finish", "can we finish on this fuel", "enough fuel to the end",
         "do i need to save fuel", "am i behind on fuel", "how's the fuel", "do i need to lift and coast",
@@ -151,7 +151,8 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.BEST_SECTORS) to listOf("my fastest sector", "my best sector"),
     ask(Topic.PIT_WINDOW) to listOf("when them pits", "next pits next next bit stop"),
     ask(Topic.CAR_TYRES, Target.AHEAD) to listOf("what tires guy had on"),
-    ask(Topic.SECTOR_LOSS) to listOf("where my losing time", "where make gaining time"),
+    ask(Topic.SECTOR_LOSS) to listOf("where my losing time", "where can i fastest", "can i improve"),
+    ask(Topic.SECTOR_GAIN) to listOf("where make gaining time", "where did we gain time"),
     Heard.NotYet to listOf(
         "where will i finish", "is he leading", "give me the gap every lap", "stop the gaps", "how heavy is the rain", "no more gaps",
     ),
@@ -249,12 +250,12 @@ class QuestionParserTest {
 
     // The PC reads these numbers off the wire.
     @Test fun codesMatchThePc() {
-        assertEquals((1..47).toList(), Topic.entries.map { it.code })
+        assertEquals((1..48).toList(), Topic.entries.map { it.code })
         assertEquals(
             "GAP CATCHING POSITION LAPS_LEFT TYRES TYRE_TEMPS TYRE_AGE LAST_LAP BEST_LAP SECTOR_LOSS FUEL BATTERY FLAGS RAIN DAMAGE SUMMARY PIT_WINDOW PIT_REJOIN CAR_TYRES PENALTIES " +
                 "CAR_REPORT CAR_PACE CAR_SECTORS CAR_BATTERY STOPS CAR_PENALTIES CAR_DAMAGE CAR_BEST FASTEST_LAP FIELD_TYRES " +
                 "STOPS_AHEAD UNDERCUT NEXT_TYRE DELTA SECTOR_TIMES BEST_SECTORS PLACES BRAKES ENGINE TRACK_TEMP DRS " +
-                "CARS_RUNNING LAP_VALID PRESSURES TRAFFIC PACE PIT_TIME",
+                "CARS_RUNNING LAP_VALID PRESSURES TRAFFIC PACE PIT_TIME SECTOR_GAIN",
             Topic.entries.joinToString(" ") { it.name },
         )
         assertEquals((0..8).toList(), listOf("NONE", "AHEAD", "BEHIND", "FRONT_LEFT", "FRONT_RIGHT", "REAR_LEFT", "REAR_RIGHT",
