@@ -29,7 +29,10 @@ object RaceQuestions {
                 target = head.getOrElse(1) { "NONE" }
                 emptyList()
             } else if (target == CAR) {
-                (CARS + PLACES + DRIVERS).map { (name, car) -> Phrase(line.replace(CAR, name), label, car) }
+                (CARS + PLACES + DRIVERS).map { (name, car) ->
+                    // The model has few names with 's, and the parser ignores it
+                    Phrase(line.replace("$CAR's", name).replace(CAR, name), label, car)
+                }
             } else {
                 listOf(Phrase(line, label, Target.named(target)))
             }

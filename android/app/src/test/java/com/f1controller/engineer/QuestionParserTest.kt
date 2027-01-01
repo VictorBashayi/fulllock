@@ -137,6 +137,12 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.UNDERCUT, Target.AHEAD) to listOf("undercut or stay out"),
     ask(Topic.FASTEST_LAP) to listOf("what's the fastest lap", "who has the fastest lap"),
     ask(Topic.CARS_RUNNING) to listOf("who's out"),
+    // Misheard over engine noise
+    ask(Topic.POSITION) to listOf("am i in the leader"),
+    catchAhead to listOf("tell me if i catching him"),
+    ask(Topic.TYRES) to listOf("how are my tyres raikkonen"),
+    Heard.Unknown to listOf("did nikita", "is kimi"),
+    ask(Topic.CAR_REPORT, Target.driver(7)) to listOf("hamilton", "is hamilton out"),
     ask(Topic.TRACK_TEMP) to listOf("track temperature"),
     ask(Topic.BRAKES) to listOf("what are my brake temperatures"),
     ask(Topic.ENGINE) to listOf("how's the engine"),
@@ -231,6 +237,14 @@ class QuestionParserTest {
         p.parse("is he catching me")
         p.reset()
         assertEquals(gapBehind, p.parse("and behind"))
+    }
+
+    @Test fun theRecogniserIsGivenWholeQuestions() {
+        assertTrue("how much am i gaining on the car ahead" in HEARD_PHRASES)
+        assertTrue("what's the best lap of hamilton" in HEARD_PHRASES)
+        assertTrue("tyres" in HEARD_PHRASES && "[unk]" in HEARD_PHRASES)
+        // The speech model doesn't know these, and would skip the word
+        assertTrue(HEARD_PHRASES.none { "hamilton's" in it || "ahead's" in it || "teammate's" in it })
     }
 
     // The PC reads these numbers off the wire.

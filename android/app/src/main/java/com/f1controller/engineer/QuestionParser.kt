@@ -65,6 +65,12 @@ val RACE_WORDS: List<String> by lazy {
     (MORE_WORDS + DRIVER_WORDS.keys + RaceQuestions.phrases.flatMap { it.text.split(" ") }).distinct()
 }
 
+/**
+ * What the recogniser is told to expect. Whole questions teach it which words go together, so it mishears far
+ * less than with the words alone; the single words still let it hear a question put another way.
+ */
+val HEARD_PHRASES: List<String> by lazy { (RaceQuestions.phrases.map { it.text } + RACE_WORDS + "[unk]").distinct() }
+
 private val MORE_WORDS: List<String> = """
     gap interval ahead behind front guy car him he his he's their they me i i'm i'll am
     catch catching caught closing gaining pulling away getting being far close
@@ -134,7 +140,9 @@ class QuestionParser {
 
     fun parse(text: String): Heard {
         // "don't stop talking" is the opposite of "stop talking"
-        val said = text.lowercase().replace("don't stop", "keep").split(' ')
+        val said = text.lowercase().replace("don't stop", "keep")
+            // That "me" isn't somebody being caught
+            .replace("tell me", "tell").split(' ')
             .filter { it.isNotEmpty() && it != "[unk]" }
             .let { all -> all.filterIndexed { i, w ->
                 w != "he" || all.getOrNull(i + 1) !in AFTER_THE || all.getOrNull(i - 1) in setOf("did", "does", "will", "should") } }
@@ -293,6 +301,8 @@ class QuestionParser {
         val neighbour = side && w.any("car", "guy") || he
         val fight = w.any("attack", "overtake", "defend", "compare")
         if (named == null && !neighbour && !fight && !("who" in w && (side || w.any("catching", "leading", "winning", "lead", "first")))) return null
+        // "how are my tyres" with a stray name on the end
+        if (named != null && named != Target.TEAMMATE && "my" in w && topic != null && OF_CAR[topic] != null) return null
         val leading = named == null && w.any("leading", "winning", "lead", "first") && !w.any("i", "i'm", "he")
         val car = named ?: if (leading) Target.LEADER else if (
             w.all("who", "me", "catching") || "defend" in w || w.all("he", "attack")) Target.BEHIND else pronoun(w)
@@ -318,7 +328,8 @@ class QuestionParser {
             topic != null && OF_CAR[topic] != null -> about(OF_CAR.getValue(topic), car)
             topic != null -> null
             w.any("where", "how", "update", "about", "position") || "what" in w && "doing" in w -> about(Topic.CAR_REPORT, car)
-            named != null -> about(Topic.CAR_REPORT, named)
+            // A name on its own; among words that make no sense it was probably misheard
+            named != null && (w.size == 1 || "out" in w) -> about(Topic.CAR_REPORT, named)
             else -> null
         }
     }
@@ -337,8 +348,8 @@ class QuestionParser {
             // "i didn't catch him" is not a request to repeat, nor a question we can read.
             missed -> Heard.Unknown
             w.all("what", "latest") && only("what", "the", "latest", "mate", "then", "so", "is") -> ask(Topic.SUMMARY)
-            "i" in w && w.any("lead", "leading") &&
-                only("am", "are", "i", "in", "still", "lead", "leading", "the", "race", "now", "mate") ->
+            "i" in w && w.any("lead", "leading", "leader") &&
+                only("am", "are", "i", "in", "still", "lead", "leading", "leader", "the", "race", "now", "mate") ->
                 ask(Topic.POSITION)
             // "on" gets dropped
             (w.any("am", "are") && "i" in w || "i'm" in w || w.all("i", "on")) && w.all("last", "lap") &&

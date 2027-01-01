@@ -104,7 +104,7 @@ class RadioListener(context: Context) {
             path = StorageService.sync(app, ASSET_DIR, "model")
             val m = Model(path)
             model = m
-            recognizer = Recognizer(m, RATE.toFloat(), JSONArray(RACE_WORDS + "[unk]").toString())
+            recognizer = Recognizer(m, RATE.toFloat(), JSONArray(HEARD_PHRASES).toString())
             true
         } catch (e: Throwable) {  // a missing native library is an Error
             Log.w(TAG, "Speech model didn't load", e)
