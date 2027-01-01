@@ -118,27 +118,42 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     gapAhead to listOf("what's the gap to the car in front right now"),
     ask(Topic.FUEL) to listOf("can i make it to the finish on fuel"),
     Heard.Quiet to listOf("stop talking please", "no more talking"),
-    ask(Topic.LAST_LAP) to listOf("is my pace good", "how's my pace"),
+    ask(Topic.PACE) to listOf("is my pace good", "how's my pace"),
+    ask(Topic.STOPS, Target.AHEAD) to listOf("is he pitting this lap", "is he in the pits", "has the car ahead pitted", "has he stopped"),
+    ask(Topic.PIT_TIME) to listOf("how long was my pit stop"),
+    ask(Topic.NEXT_TYRE) to listOf("what tyres are we going on at the pit stop", "should i come in it's raining", "which tyre next",
+        "what tyre should i go on", "what's the best tyre"),
+    ask(Topic.CAR_PENALTIES, Target.AHEAD) to listOf("does he have a penalty"),
+    ask(Topic.CAR_DAMAGE, Target.AHEAD) to listOf("does he have any damage"),
+    ask(Topic.CAR_PACE, Target.AHEAD) to listOf("what's his pace", "pace of guy ahead"),
+    ask(Topic.CAR_PACE, Target.BEHIND) to listOf("pace of guy behind"),
+    ask(Topic.CAR_BATTERY, Target.BEHIND) to listOf("ers of guy behind"),
+    ask(Topic.CAR_SECTORS, Target.AHEAD) to listOf("where am i losing time to him"),
+    ask(Topic.CAR_REPORT, Target.AHEAD) to listOf("where are they", "how are they doing", "who's ahead", "how is he doing", "update on guy ahead"),
+    ask(Topic.CAR_REPORT, Target.LEADER) to listOf("who's in the lead"),
+    ask(Topic.CAR_REPORT, Target.TEAMMATE) to listOf("where's my teammate"),
+    ask(Topic.GAP, Target.LEADER) to listOf("gap to the leader", "gap to leader", "what's he gap to he leader"),
+    ask(Topic.GAP, Target.position(3)) to listOf("what's the gap to p three"),
+    ask(Topic.UNDERCUT, Target.AHEAD) to listOf("undercut or stay out"),
+    ask(Topic.FASTEST_LAP) to listOf("what's the fastest lap", "who has the fastest lap"),
+    ask(Topic.CARS_RUNNING) to listOf("who's out"),
+    ask(Topic.TRACK_TEMP) to listOf("track temperature"),
+    ask(Topic.BRAKES) to listOf("what are my brake temperatures"),
+    ask(Topic.ENGINE) to listOf("how's the engine"),
+    ask(Topic.DRS) to listOf("drs fault"),
+    ask(Topic.DELTA) to listOf("safety car delta"),
+    ask(Topic.BEST_SECTORS) to listOf("my fastest sector", "my best sector"),
+    ask(Topic.PIT_WINDOW) to listOf("when them pits", "next pits next next bit stop"),
+    ask(Topic.CAR_TYRES, Target.AHEAD) to listOf("what tires guy had on"),
+    ask(Topic.SECTOR_LOSS) to listOf("where my losing time", "where make gaining time"),
     Heard.NotYet to listOf(
-        "is he pitting this lap", "is he in the pits", "has the car ahead pitted", "how long was my pit stop",
-        "what tyres are we going on at the pit stop", "does he have a penalty", "what's his pace",
-        "who's in the lead",
-        "where are they", "how are they doing", "should i come in it's raining", "what's the fastest lap", "where will i finish", "drs fault", "is he leading",
-        
-        
-        "which tyre next", "track temperature", "what are my brake temperatures", "gap to the leader",
-        "what's the gap to p three", "who has the fastest lap", "who's out", "safety car delta",
-        "who's ahead", "does he have any damage", "where am i losing time to him",
-        "where's my teammate", 
-        "undercut or stay out",
-        "give me the gap every lap", "stop the gaps", "how is he doing", "how heavy is the rain", 
-        "how's the engine", "has he stopped", "what tyre should i go on", "what's the best tyre", "no more gaps",
+        "where will i finish", "is he leading", "give me the gap every lap", "stop the gaps", "how heavy is the rain", "no more gaps",
     ),
     Heard.Unknown to listOf(
         "are we ok", "did not get him",
-        "my fastest sector", "i didn't catch him",
+        "i didn't catch him",
         "", "banana", "[unk]", "how are [unk]", "the car", "gap ahead and behind", "why are you so quiet",
-        "what are you doing", "my best sector", "you are very quiet", "it's quiet", "what's the gap to the car i'm behind",
+        "what are you doing", "you are very quiet", "it's quiet", "what's the gap to the car i'm behind",
     ),
 )
 
@@ -151,6 +166,21 @@ class QuestionParserTest {
             }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun everyDatabaseQuestionIsUnderstood() {
+        val wrong = RaceQuestions.phrases.mapNotNull { p ->
+            val want = when (p.label) {
+                "SAY_AGAIN" -> Heard.SayAgain
+                "COPY" -> Heard.Copy
+                "QUIET" -> Heard.Quiet
+                "TALK" -> Heard.Talk
+                else -> Heard.Ask(Topic.valueOf(p.label), p.target)
+            }
+            val got = QuestionParser().parse(p.text)
+            if (got == want) null else "'${p.text}': want $want, got $got"
+        }
+        assertTrue("${wrong.size} of ${RaceQuestions.phrases.size} wrong\n" + wrong.joinToString("\n"), wrong.isEmpty())
     }
 
     @Test fun followUpsUseTheLastCar() {
@@ -205,12 +235,18 @@ class QuestionParserTest {
 
     // The PC reads these numbers off the wire.
     @Test fun codesMatchThePc() {
-        assertEquals((1..20).toList(), Topic.entries.map { it.code })
+        assertEquals((1..47).toList(), Topic.entries.map { it.code })
         assertEquals(
-            "GAP CATCHING POSITION LAPS_LEFT TYRES TYRE_TEMPS TYRE_AGE LAST_LAP BEST_LAP SECTOR_LOSS FUEL BATTERY FLAGS RAIN DAMAGE SUMMARY PIT_WINDOW PIT_REJOIN CAR_TYRES PENALTIES",
+            "GAP CATCHING POSITION LAPS_LEFT TYRES TYRE_TEMPS TYRE_AGE LAST_LAP BEST_LAP SECTOR_LOSS FUEL BATTERY FLAGS RAIN DAMAGE SUMMARY PIT_WINDOW PIT_REJOIN CAR_TYRES PENALTIES " +
+                "CAR_REPORT CAR_PACE CAR_SECTORS CAR_BATTERY STOPS CAR_PENALTIES CAR_DAMAGE CAR_BEST FASTEST_LAP FIELD_TYRES " +
+                "STOPS_AHEAD UNDERCUT NEXT_TYRE DELTA SECTOR_TIMES BEST_SECTORS PLACES BRAKES ENGINE TRACK_TEMP DRS " +
+                "CARS_RUNNING LAP_VALID PRESSURES TRAFFIC PACE PIT_TIME",
             Topic.entries.joinToString(" ") { it.name },
         )
-        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), Target.entries.map { it.code })
+        assertEquals((0..8).toList(), listOf("NONE", "AHEAD", "BEHIND", "FRONT_LEFT", "FRONT_RIGHT", "REAR_LEFT", "REAR_RIGHT",
+            "LEADER", "TEAMMATE").map { Target.named(it).code })
+        assertEquals(35, Target.position(3).code)
+        assertEquals(71, Target.driver(7).code)
     }
 
     @Test fun recogniserKnowsEveryWord() {

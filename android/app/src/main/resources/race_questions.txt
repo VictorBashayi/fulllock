@@ -1,0 +1,670 @@
+# Every question the engineer answers, and the ways a driver asks it.
+#
+# [TOPIC] or [TOPIC TARGET] starts a group; each line after it is one way to ask. {car} stands for any car:
+# ahead, behind, the leader, a teammate, a position or a driver, and {car}'s for something of theirs.
+# The phone gives these sentences to the speech recogniser, and a test checks that each one is understood.
+# Only words the speech model knows can be used.
+
+# ---- Gaps and the cars around you ----
+[GAP AHEAD]
+gap
+what's the gap
+gap ahead
+gap in front
+what's the gap ahead
+what's the gap in front
+how far ahead is he
+how close am i to the car ahead
+how far am i from the car in front
+how far behind am i
+how close is the guy ahead
+give me the gap ahead
+give me the gap to the guy in front
+what's the interval ahead
+how big is the gap ahead
+[GAP BEHIND]
+gap behind
+what's the gap behind
+how far back is he
+how close is the car behind
+how close is the guy behind
+how far behind is the car behind
+give me the gap behind
+what have i got behind
+am i safe behind
+am i clear behind
+is anyone close behind
+how big is the gap behind
+[GAP {car}]
+gap to {car}
+what's the gap to {car}
+how far am i from {car}
+tell me the gap to {car}
+[CATCHING AHEAD]
+am i catching him
+am i catching the car ahead
+am i catching the guy ahead
+am i closing on the car in front
+am i gaining on the guy ahead
+how much am i gaining on the car ahead
+how much am i gaining on him
+am i losing time to the car ahead
+is he pulling away
+is the car ahead pulling away
+when will i catch him
+will i catch him
+can i catch the guy ahead
+am i getting closer
+[CATCHING BEHIND]
+is he catching me
+is the car behind catching me
+is the guy behind closing
+is the guy behind catching me
+is he gaining on me
+how much is the car behind gaining
+am i pulling away
+am i pulling away from the car behind
+am i getting caught
+will he catch me
+[CATCHING {car}]
+am i catching {car}
+am i gaining on {car}
+[CAR_REPORT AHEAD]
+who's ahead
+who's ahead of me
+who's in front
+who's in front of me
+who am i catching
+who's the car ahead
+who is that ahead
+how is he doing
+where is he
+update on him
+[CAR_REPORT BEHIND]
+who's behind
+who's behind me
+who's the car behind
+who is that behind me
+who's catching me
+[CAR_REPORT LEADER]
+who's leading
+who is leading
+who's in the lead
+who's leading the race
+who's the leader
+who's winning
+who's in first
+[CAR_REPORT {car}]
+update on {car}
+give me an update on {car}
+tell me about {car}
+where is {car}
+how is {car} doing
+what's {car} doing
+what position is {car}
+[CAR_PACE AHEAD]
+what's his pace
+how's his pace
+what was his last lap
+what's his last lap time
+what lap times is he doing
+is he faster than me
+is he quicker than me
+am i faster than him
+am i quicker than him
+how fast is he
+[CAR_PACE {car}]
+what's the pace of {car}
+pace of {car}
+what's {car}'s pace
+what was the last lap of {car}
+what did {car} do last lap
+how fast is {car}
+is {car} faster than me
+am i faster than {car}
+am i quicker than {car}
+lap time of {car}
+[CAR_SECTORS AHEAD]
+where am i losing time to him
+where am i losing to him
+where am i gaining on him
+where am i faster than him
+where is he faster than me
+where is he quicker
+where can i attack
+where should i attack
+where can i attack him
+where should i overtake
+[CAR_SECTORS BEHIND]
+where should i defend
+where will he attack
+where do i need to defend
+[CAR_SECTORS {car}]
+where am i losing time to {car}
+where am i gaining on {car}
+where am i gaining time on {car}
+where am i faster than {car}
+where am i slower than {car}
+where is {car} faster than me
+which sector am i losing to {car}
+compare me to {car}
+[CAR_BEST AHEAD]
+what's his best lap
+what's his fastest lap
+[CAR_BEST {car}]
+what's {car}'s best lap
+what's the best lap of {car}
+fastest lap of {car}
+[CAR_TYRES AHEAD]
+what tyres is he on
+what's he on
+how old are his tyres
+how are his tyres
+how worn are his tyres
+what compound is he on
+[CAR_TYRES {car}]
+what tyres is {car} on
+which tyres is {car} on
+what tyre is {car} on
+what compound is {car} on
+how old are {car}'s tyres
+how old are the tyres on {car}
+how are the tyres on {car}
+what's {car} on
+[CAR_BATTERY AHEAD]
+how much battery does he have
+what's his battery
+has he got battery
+does he have any battery left
+what's his ers
+[CAR_BATTERY {car}]
+how much battery does {car} have
+what's the battery of {car}
+battery of {car}
+ers of {car}
+what's {car}'s battery
+[STOPS AHEAD]
+has he pitted
+has he stopped
+is he pitting
+is he in the pits
+did he pit
+has he pitted yet
+when did he stop
+when did he pit
+how many stops has he done
+does he have to stop again
+[STOPS {car}]
+has {car} pitted
+has {car} stopped
+is {car} pitting
+is {car} in the pits
+did {car} pit
+when did {car} pit
+when did {car} stop
+how many stops has {car} done
+[CAR_PENALTIES AHEAD]
+does he have a penalty
+has he got a penalty
+[CAR_PENALTIES {car}]
+does {car} have a penalty
+has {car} got a penalty
+any penalties for {car}
+[CAR_DAMAGE AHEAD]
+does he have damage
+has he got any damage
+is he damaged
+[CAR_DAMAGE {car}]
+does {car} have damage
+has {car} got any damage
+any damage on {car}
+
+# ---- Strategy ----
+[PIT_WINDOW]
+am i pitting this lap
+are we pitting this lap
+am i boxing this lap
+when am i pitting
+when are we pitting
+when do i pit
+when do we pit
+when should i pit
+when should i box
+when do we box
+when is my pit stop
+when is the next pit stop
+when is the next stop
+what lap do i pit
+what lap am i pitting
+what lap are we boxing
+should i pit
+should i pit now
+should i box now
+box this lap
+do i box this lap
+do i pit this lap
+do i need to pit
+do i have to pit
+do i need to stop again
+do i have to stop again
+should i stay out
+stay out or box
+should i pit or stay out
+should i come in
+what's the strategy
+what's the plan
+what's our strategy
+what's the pit window
+when is my pit window
+when does the window open
+what's the latest i can pit
+how long can i stay out
+how many stops are we doing
+how many laps until i pit
+are we on plan
+should i pit under the safety car
+[PIT_REJOIN]
+if i pit where will i come out
+if i pit now where do i come out
+where will i come out
+where do i come out if i box
+where do i rejoin
+where will i rejoin
+what position will i come out in
+how many places will i lose if i pit
+how many places do i lose if i box
+who will i come out behind
+[UNDERCUT AHEAD]
+can i undercut him
+can i undercut the car ahead
+can we undercut the guy in front
+is the undercut on
+undercut
+will the undercut work
+what about the undercut
+[UNDERCUT BEHIND]
+can he undercut me
+can the car behind undercut me
+is he going to undercut me
+am i at risk of the undercut
+[UNDERCUT {car}]
+can i undercut {car}
+can we undercut {car}
+[NEXT_TYRE]
+what tyre next
+which tyre next
+what tyres are next
+what tyres are we putting on
+what tyres am i going on
+what tyre should i go on
+which tyres should i take
+what's the next tyre
+what's the best tyre
+what compound next
+what tyres do i need
+do i need inter tyres
+should i go on inter tyres
+should i go to wets
+is it time for intermediates
+hards or mediums
+should i box for wets
+[STOPS]
+how many stops have i done
+have i done my stop
+how many times have i pitted
+when did i pit
+what lap did i pit
+[STOPS_AHEAD]
+who still has to stop
+who still has to pit
+who hasn't stopped
+who hasn't pitted
+who hasn't stopped ahead
+how many cars ahead still have to stop
+how many cars have to stop
+has everyone stopped
+has everyone pitted
+has everybody pitted
+what's my real position
+[PIT_TIME]
+how long was my pit stop
+how was my pit stop
+how was the pit stop
+what was my pit stop time
+how long was the stop
+was that a good stop
+[FIELD_TYRES]
+what tyres is everyone on
+what tyres are the others on
+what tyres are they all on
+what's everyone else on
+what is everybody on
+what compound is everyone on
+[FIELD_TYRES AHEAD]
+what tyres are they all on ahead
+are they all on mediums ahead of me
+what tyres are the cars ahead on
+
+# ---- Your own car ----
+[TYRES]
+how are my tyres
+how are the tyres
+how are my tyres looking
+tyre wear
+what's my tyre wear
+how worn are my tyres
+what tyres am i on
+what compound am i on
+how much life is left in these tyres
+how long will these tyres last
+will these tyres last
+will these tyres make it to the end
+can i make it to the end on these tyres
+how many laps are left in these tyres
+which tyre is the worst
+[TYRES FRONT_LEFT]
+how's my front left
+how's the front left tyre
+wear on the front left
+[TYRES FRONT_RIGHT]
+how's my front right
+how's the front right tyre
+[TYRES REAR_LEFT]
+how's my rear left
+how's the rear left tyre
+[TYRES REAR_RIGHT]
+how's my rear right
+how's the rear right tyre
+how worn is my rear right
+[TYRE_TEMPS]
+tyre temperatures
+tyre temps
+what are my tyre temperatures
+what are my tyre temps
+how are my tyre temperatures
+are my tyres too hot
+are my tyres overheating
+are my tyres too cold
+how hot are my tyres
+[TYRE_TEMPS FRONT_LEFT]
+what's my front left tyre temperature
+front left temperature
+[TYRE_TEMPS FRONT_RIGHT]
+what's my front right tyre temperature
+front right temperature
+[TYRE_TEMPS REAR_LEFT]
+what's my rear left tyre temperature
+rear left temperature
+[TYRE_TEMPS REAR_RIGHT]
+what's my rear right tyre temperature
+what's the temperature of my rear right
+rear right temperature
+how hot is my rear right
+[TYRE_AGE]
+how old are my tyres
+how old are these tyres
+how many laps on these tyres
+how many laps have i done on these tyres
+[PRESSURES]
+tyre pressures
+what are my tyre pressures
+how are my pressures
+[PRESSURES REAR_LEFT]
+what's the pressure in my rear left
+[FUEL]
+how's my fuel
+how is the fuel
+fuel
+how much fuel do i have
+how much fuel is left
+do i have enough fuel
+do i have enough fuel to finish
+do i need to save fuel
+am i good on fuel
+do i need to lift and coast
+can i push on fuel
+[BATTERY]
+how's my battery
+how much battery do i have
+battery
+what's my battery level
+what's my ers
+how much ers do i have
+how much energy do i have left
+[BRAKES]
+how are my brakes
+what are my brake temperatures
+brake temps
+are my brakes too hot
+are my brakes overheating
+[ENGINE]
+how's my engine
+how's the engine
+how's my gearbox
+is the engine ok
+what's my engine temperature
+what's the engine wear
+[DAMAGE]
+do i have any damage
+any damage
+have i got damage
+is my front wing damaged
+is the front wing broken
+how's my front wing
+how's the car
+is the car ok
+is there any damage on the car
+damage report
+[DRS]
+do i have drs
+is drs enabled
+is drs available
+drs
+why don't i have drs
+can i use drs
+
+# ---- Lap times ----
+[PACE]
+how's my pace
+what's my pace
+is my pace good
+how's our pace
+am i quick enough
+am i fast enough
+[LAST_LAP]
+what was my last lap
+last lap time
+what was my last lap time
+what was my lap time
+what did i do last lap
+how was that lap
+[BEST_LAP]
+what's my best lap
+best lap
+my best lap time
+what's my fastest lap
+what's my personal best
+[FASTEST_LAP]
+what's the fastest lap
+who has the fastest lap
+who's got the fastest lap
+do i have the fastest lap
+have i got the fastest lap
+what time is the fastest lap
+who is the fastest
+who's the quickest
+[DELTA]
+what's my delta
+what's the delta
+how's my delta
+delta
+am i up or down
+am i up on my best
+am i down on my best
+how is this lap
+is this lap good
+safety car delta
+[SECTOR_TIMES]
+what are my sector times
+what were my sectors
+sector times
+what were my sector times last lap
+[BEST_SECTORS]
+what are my best sectors
+what's my best sector
+best sectors
+what's my ideal lap
+what's my best possible lap
+what's my theoretical best
+how fast can i go
+[SECTOR_LOSS]
+where am i losing time
+where am i losing
+where am i slow
+where am i slower
+where can i find time
+where can i gain time
+where can i improve
+where am i gaining time
+which sector am i losing time in
+which sector am i slow in
+how much time am i losing
+how much time did i lose
+[LAP_VALID]
+is this lap valid
+is my lap valid
+is my lap deleted
+was my lap deleted
+does this lap count
+is this lap good to count
+
+# ---- The race ----
+[POSITION]
+what position am i in
+what position are we
+where am i
+what's my position
+what place am i in
+position
+am i leading
+[PLACES]
+how many places have i gained
+how many places have i made up
+how many positions have i gained
+how many places have i lost
+where did i start
+what was my grid position
+[LAPS_LEFT]
+how many laps left
+how many laps to go
+how many laps are left
+laps left
+laps remaining
+what lap are we on
+what lap is it
+what lap am i on
+is this the last lap
+how long is left
+how long to go
+how much time is left
+how long is left in the session
+[CARS_RUNNING]
+who's out
+who is out of the race
+who crashed
+who has retired
+has anyone retired
+has anyone crashed
+how many cars are left
+how many cars are running
+how many cars are still in the race
+[TRAFFIC]
+any traffic
+is there traffic ahead
+where's the traffic
+what's the traffic like
+who's near me on track
+who's ahead of me on track
+who's behind me on track
+[PENALTIES]
+do i have a penalty
+do i have any penalties
+any penalties
+how many warnings do i have
+how many track limits warnings
+what's my penalty
+how am i on track limits
+have i served my penalty
+[FLAGS]
+is there a safety car
+is the safety car out
+is it a virtual safety car
+is the safety car coming in
+any yellow flags
+is there a yellow flag
+is the track clear
+is it a red flag
+are there any flags
+what flag is it
+[RAIN]
+is it going to rain
+when is it going to rain
+when is the rain coming
+what's the weather doing
+what's the weather like
+what's the forecast
+any rain coming
+will it rain
+is it raining
+when will it stop raining
+how long will the rain last
+when will it dry
+[TRACK_TEMP]
+what's the track temperature
+what's the track temp
+track temperature
+how hot is the track
+what's the air temperature
+[SUMMARY]
+how are we doing
+how am i doing
+how are we looking
+give me an update
+give me a full update
+race update
+status
+what's going on
+talk me through it
+what's happening
+
+# ---- Talking to the engineer ----
+[SAY_AGAIN]
+say again
+repeat that
+say that again
+can you repeat that
+what did you say
+i didn't hear that
+[COPY]
+copy
+copy that
+ok
+okay
+understood
+got it
+thanks
+ok mate
+[QUIET]
+be quiet
+stop talking
+leave me alone
+quiet please
+stay quiet
+no more talking
+[TALK]
+you can talk
+you can talk again
+you can talk now
+keep talking
+talk to me
+keep me updated
