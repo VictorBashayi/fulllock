@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         lifecycleScope.launch {
             transport.radio.collect { if (radioOn()) radioTalk.onCall(it) else engineerRadio.play(it) }
         }
+        lifecycleScope.launch { engineerRadio.current.collect { if (it == null) radioTalk.replyDone() } }
         lifecycleScope.launch { transport.race.collect { r -> r?.let { radioTalk.onLap(it.currentLap) } } }
         if (transport.autoConnect) transport.connect()
         discovery.start()
@@ -297,6 +298,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 cancel
             },
             now = SystemClock::elapsedRealtime,
+            log = transport::logHeard,
         )
     }
 

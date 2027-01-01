@@ -282,21 +282,28 @@ class UdpTransport {
     private val questionId = AtomicInteger(SecureRandom().nextInt(0x10000))
 
     /** Asks the engineer; false (nothing sent) until a valid pong has arrived. */
-    fun ask(topic: Int, target: Int): Boolean {
+    fun ask(topic: Int, target: Int): Boolean =
+        sendThrice(writeQuestion(questionId.getAndIncrement() and 0xFFFF, topic, target))
+
+    /** Sends what the radio button heard to the PC's log. */
+    fun logHeard(text: String) {
+        sendThrice(writeHeard(questionId.getAndIncrement() and 0xFFFF, text))
+    }
+
+    private fun sendThrice(payload: ByteArray): Boolean {
         val s = session.get() ?: return false
         val pcSession = s.verifier.pcSession ?: return false
-        val payload = writeQuestion(questionId.getAndIncrement() and 0xFFFF, topic, target)
         // Own thread: the caller may be the UI thread, which can't send or wait out the gaps
         thread(name = "udp-question", isDaemon = true) {
-            val size = QUESTION_SIZE + PacketAuth.TRAILER_SIZE
+            val size = payload.size + PacketAuth.TRAILER_SIZE
             val packet = DatagramPacket(ByteArray(size), size)
             // PacketAuth makes a thread's Mac on first use: do that here, not under sendLock where
             // sendLoop would wait for it. Overwritten by the first send; takes no counter value.
-            s.auth.seal(PacketAuth.DIR_PHONE_TO_PC, pcSession + s.nonce, payload, QUESTION_SIZE, 0, packet.data)
+            s.auth.seal(PacketAuth.DIR_PHONE_TO_PC, pcSession + s.nonce, payload, payload.size, 0, packet.data)
             repeat(3) {
                 if (!isCurrent(s)) return@thread
                 try {
-                    sealAndSend(s, pcSession + s.nonce, payload, QUESTION_SIZE, packet)
+                    sealAndSend(s, pcSession + s.nonce, payload, payload.size, packet)
                 } catch (_: Exception) {}
                 Thread.sleep(30)
             }

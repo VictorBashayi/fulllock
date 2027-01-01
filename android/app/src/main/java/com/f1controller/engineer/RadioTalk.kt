@@ -11,6 +11,8 @@ private const val ANSWER_TIMEOUT_MS = 2500L
 private const val ASK_GAP_MS = 100L
 /** How long a critical call that cut listening off keeps the banner before the held calls. */
 private const val CRITICAL_HOLD_MS = 4000L
+/** Automatic calls wait for an answer to finish, but never longer than this. */
+private const val REPLY_MAX_MS = 12_000L
 
 /**
  * Joins the RADIO button, the microphone, the question parser and the PC's answers, and gates
@@ -31,6 +33,8 @@ class RadioTalk(
     /** Runs the block after the delay; returns a function that cancels it. */
     private val after: (Long, () -> Unit) -> (() -> Unit),
     private val now: () -> Long,
+    /** Takes what was heard and how it was read, for the PC's log. */
+    private val log: (String) -> Unit,
 ) {
     private val _listening = MutableStateFlow(false)
     val listening: StateFlow<Boolean> = _listening
@@ -42,11 +46,14 @@ class RadioTalk(
     /** Cancels the unanswered question's timer; null = no question waiting. */
     private var pending: (() -> Unit)? = null
     private val held = ArrayDeque<RadioCall>()
+    /** Cancels the longest wait for the reply being given; null = no reply being given. */
+    private var replying: (() -> Unit)? = null
 
     fun tap() {
         if (_listening.value) return cancel()
         if (!ready()) return
         dropPending()
+        endReply()
         stopSpeech()  // before the microphone opens, so the engineer never hears itself
         buzz()
         _listening.value = true
@@ -64,6 +71,13 @@ class RadioTalk(
         cancel()
         dropPending()
         muted = false
+        replyDone()
+    }
+
+    /** The banner cleared: whatever was being said is finished. */
+    fun replyDone() {
+        endReply()
+        flush()
     }
 
     fun onCall(call: RadioCall) {
@@ -71,16 +85,17 @@ class RadioTalk(
             // Nothing waiting: a late answer, or the PC's own "no data" after ours
             if (pending == null) return
             dropPending()
-            say(call)
+            reply { say(call) }
         } else if (muted || !wanted(call)) {
             return
-        } else if (!_listening.value) {
+        } else if (!busy()) {
             say(call)
         } else if (call.priority < CRITICAL) {
             held.addLast(call)
             if (held.size > 3) held.removeFirst()
         } else {
-            stopListening()
+            if (_listening.value) stopListening()
+            endReply()
             say(call)
             after(CRITICAL_HOLD_MS, ::flush)
         }
@@ -98,11 +113,13 @@ class RadioTalk(
     private fun heard(text: String) {
         if (!_listening.value) return
         _listening.value = false
-        when (val h = parse(text)) {
+        val h = parse(text)
+        log("\"$text\" -> ${h.label()}")
+        when (h) {
             is Heard.Ask -> question(h.topic.code, h.target.code)
             Heard.Unknown -> local("Say again?")
             Heard.NotYet -> local("I can't call that one yet.")
-            Heard.SayAgain -> lastCall?.let { play(it.copy(category = CATEGORY_REPLY)) }
+            Heard.SayAgain -> lastCall?.let { reply { play(it.copy(category = CATEGORY_REPLY)) } }
             Heard.Quiet -> { muted = true; held.clear() }
             Heard.Talk -> muted = false
             Heard.Copy -> {}
@@ -141,10 +158,29 @@ class RadioTalk(
     }
 
     /** The phone's own replies play at any chattiness and aren't what "say again" repeats. */
-    private fun local(text: String) = play(RadioCall(-1, 1, CATEGORY_REPLY, text))
+    private fun local(text: String) = reply { play(RadioCall(-1, 1, CATEGORY_REPLY, text)) }
+
+    /** Automatic calls are held from the tap until the answer has been given. */
+    private fun busy() = _listening.value || pending != null || replying != null
+
+    private fun reply(give: () -> Unit) {
+        endReply()
+        replying = after(REPLY_MAX_MS) { replyDone() }
+        give()
+    }
+
+    private fun endReply() {
+        replying?.invoke()
+        replying = null
+    }
+
+    private fun Heard.label() = when (this) {
+        is Heard.Ask -> if (target == Target.NONE) topic.name else "$topic $target"
+        else -> this::class.java.simpleName
+    }
 
     private fun flush() {
-        while (!_listening.value && held.isNotEmpty()) say(held.removeFirst())
+        while (!busy() && held.isNotEmpty()) say(held.removeFirst())
     }
 }
 

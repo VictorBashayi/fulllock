@@ -49,7 +49,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.TYRES) to listOf(
         "how much tyre have i got left", "how much tyre left",
         "how are my tyres", "how are my tires", "how are the tyres holding up", "copy that how are my tyres",
-        "how's the front left tyre", "do i need to save my tyres", "how's the front left", "how's the front left looking", "how's the rear right",
+        "do i need to save my tyres", 
     ),
     ask(Topic.TYRE_TEMPS) to listOf("tyre temperatures", "what are my tire temps", "are the tyres too hot"),
     ask(Topic.TYRE_AGE) to listOf(
@@ -85,17 +85,53 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "keep quiet for a bit", "you talk too much"),
     Heard.Talk to listOf(
         "don't stop talking", "please don't stop talking", "keep talking", "you can talk", "you can talk now", "you can speak again"),
+    ask(Topic.TYRES, Target.FRONT_LEFT) to listOf("how's the front left tyre", "how's the front left", "how's the front left looking"),
+    ask(Topic.TYRES, Target.REAR_RIGHT) to listOf("how's the rear right", "how's he rear right", "how much wear on my rear right"),
+    ask(Topic.TYRE_TEMPS, Target.REAR_RIGHT) to listOf(
+        "what's my rear right tyre temperature", "what's the temperature of my rear right", "temperature rear right",
+        "what's he rear right tyre temperature", "how hot is my rear right tyre", "tyre temperature for my rear right"),
+    ask(Topic.TYRE_TEMPS, Target.FRONT_LEFT) to listOf("what's the temperature in my front left"),
+    ask(Topic.TYRES) to listOf(
+        "how many laps can i do on these tyres", "how many laps will these tyres do", "can i finish on these tyres",
+        "how many laps are left in these tyres", "will these tyres last", "can i make it to the end on these"),
+    ask(Topic.TYRE_TEMPS) to listOf("what's he tyre temperature"),
+    catchAhead to listOf("how much am i gaining on the car ahead", "how much am i gaining to the car ahead",
+        "when will i catch him", "am i gaining on he car ahead", "how much am i gaining on him"),
+    gapAhead to listOf("what's he gap to the car ahead", "what's he gap"),
+    ask(Topic.PIT_WINDOW) to listOf(
+        "am i pitting this lap", "are we pitting this lap", "when am i pitting", "when are we pitting", "when should i pit",
+        "box this lap", "should i box", "do i box this lap", "what lap are we boxing", "what lap do i pit", "is it box this lap",
+        "when is my pit stop", "when is the pit stop", "how many laps until i pit", "what's the latest i can go",
+        "what's the latest lap i can pit", "stay out", "should i stay out", "should i pit or stay out", "should i come in",
+        "when do i stop", "do i need to stop again", "when is my next stop", "how many stops are we planned for",
+        "what's the strategy", "am i boxing this lap", "pit this lap", "when do we box", "is this the lap to pit", "do i pit now",
+        "should we box now", "is it time to pit", "am i coming in this lap", "when am i coming in", "what's the plan for the pit stop", "am i pitting for new tyres this lap", "when is he pit stop"),
+    ask(Topic.PIT_REJOIN) to listOf(
+        "if i pit where will i come out", "where will i come out", "if i pit now where do i come out", "where do we rejoin",
+        "what position will i be in if i pit", "how many places will i lose if i pit", "will i come out ahead of him",
+        "if i pit under this safety car what do i lose", "how many places do i drop if i box"),
+    ask(Topic.CAR_TYRES, Target.AHEAD) to listOf("what tyres is he on", "what tyres is the car ahead on",
+        "how old are his tyres", "what tyres is the guy in front on"),
+    ask(Topic.CAR_TYRES, Target.BEHIND) to listOf("what tyres is the car behind on", "how old are the tyres on the car behind"),
+    ask(Topic.PENALTIES) to listOf("any penalties", "do i have a penalty", "how many warnings do i have", "am i at risk on track limits"),
+    ask(Topic.TYRES) to listOf("how are my tyres right now", "how much longer will these tyres last"),
+    gapAhead to listOf("what's the gap to the car in front right now"),
+    ask(Topic.FUEL) to listOf("can i make it to the finish on fuel"),
+    Heard.Quiet to listOf("stop talking please", "no more talking"),
+    ask(Topic.LAST_LAP) to listOf("is my pace good", "how's my pace"),
     Heard.NotYet to listOf(
-        "how many laps can i do on these tyres", "how many laps will these tyres do", "who's in the lead",
-        "where are they", "how are they doing", "what's the latest i can go", "should i come in it's raining", "what's the fastest lap", "can i finish on these tyres", "where will i finish", "drs fault", "is he leading",
-        "when should i pit", "box this lap", "if i pit under this safety car what do i lose",
-        "how many laps are left in these tyres", "will these tyres last", "can i make it to the end on these",
+        "is he pitting this lap", "is he in the pits", "has the car ahead pitted", "how long was my pit stop",
+        "what tyres are we going on at the pit stop", "does he have a penalty", "what's his pace",
+        "who's in the lead",
+        "where are they", "how are they doing", "should i come in it's raining", "what's the fastest lap", "where will i finish", "drs fault", "is he leading",
+        
+        
         "which tyre next", "track temperature", "what are my brake temperatures", "gap to the leader",
-        "what's the gap to p three", "who has the fastest lap", "stay out", "who's out", "safety car delta",
-        "who's ahead", "what tyres is he on", "does he have any damage", "where am i losing time to him",
-        "what tyres is the car behind on", "where's my teammate", "any penalties", "am i at risk on track limits",
-        "when will i catch him", "where will i come out", "should i come in", "undercut or stay out",
-        "give me the gap every lap", "stop the gaps", "how is he doing", "how heavy is the rain", "is my pace good",
+        "what's the gap to p three", "who has the fastest lap", "who's out", "safety car delta",
+        "who's ahead", "does he have any damage", "where am i losing time to him",
+        "where's my teammate", 
+        "undercut or stay out",
+        "give me the gap every lap", "stop the gaps", "how is he doing", "how heavy is the rain", 
         "how's the engine", "has he stopped", "what tyre should i go on", "what's the best tyre", "no more gaps",
     ),
     Heard.Unknown to listOf(
@@ -153,6 +189,8 @@ class QuestionParserTest {
         p.parse("gap ahead")
         p.parse("am i behind on fuel")
         assertEquals(gapAhead, p.parse("what's the gap"))
+        p.parse("gap behind")
+        assertEquals(ask(Topic.CAR_TYRES, Target.BEHIND), p.parse("what tyres is he on"))
     }
 
     @Test fun resetForgets() {
@@ -167,12 +205,12 @@ class QuestionParserTest {
 
     // The PC reads these numbers off the wire.
     @Test fun codesMatchThePc() {
-        assertEquals((1..16).toList(), Topic.entries.map { it.code })
+        assertEquals((1..20).toList(), Topic.entries.map { it.code })
         assertEquals(
-            "GAP CATCHING POSITION LAPS_LEFT TYRES TYRE_TEMPS TYRE_AGE LAST_LAP BEST_LAP SECTOR_LOSS FUEL BATTERY FLAGS RAIN DAMAGE SUMMARY",
+            "GAP CATCHING POSITION LAPS_LEFT TYRES TYRE_TEMPS TYRE_AGE LAST_LAP BEST_LAP SECTOR_LOSS FUEL BATTERY FLAGS RAIN DAMAGE SUMMARY PIT_WINDOW PIT_REJOIN CAR_TYRES PENALTIES",
             Topic.entries.joinToString(" ") { it.name },
         )
-        assertEquals(listOf(0, 1, 2), Target.entries.map { it.code })
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), Target.entries.map { it.code })
     }
 
     @Test fun recogniserKnowsEveryWord() {

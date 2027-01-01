@@ -21,6 +21,7 @@ class RadioTalkTest {
         val log = mutableListOf<String>()
         val asked = mutableListOf<Long>()
         var parserResets = 0
+        val heardLog = mutableListOf<String>()
         var level = 2
 
         val talk = RadioTalk(
@@ -40,6 +41,7 @@ class RadioTalkTest {
                 cancel
             },
             now = { now },
+            log = { heardLog += it },
         )
 
         fun pass(ms: Long) {
@@ -171,6 +173,7 @@ class RadioTalkTest {
         r.say(Heard.Talk)
         r.call("two")
         assertEquals(listOf("two"), r.played)
+        assertEquals(listOf("\"words\" -> Quiet", "\"words\" -> Talk"), r.heardLog)
     }
 
     @Test
@@ -204,7 +207,46 @@ class RadioTalkTest {
         assertEquals(emptyList<String>(), r.played)
         r.heard = Heard.Unknown
         r.onDone!!("")
+        assertEquals(listOf("Say again?"), r.played)
+        r.talk.replyDone()
         assertEquals(listOf("Say again?", "2", "3", "4"), r.played)
+    }
+
+    @Test
+    fun callsWaitForTheAnswerToBeGiven() {
+        val r = Rig()
+        r.say(gap)
+        r.call("Lap 7, 1:32.5.")
+        assertEquals(emptyList<String>(), r.played)
+        r.reply("Gap 1.2.")
+        r.call("Tyres hot.")
+        r.pass(3000)
+        assertEquals(listOf("Gap 1.2."), r.played)
+        r.talk.replyDone()
+        assertEquals(listOf("Gap 1.2.", "Lap 7, 1:32.5.", "Tyres hot."), r.played)
+        r.call("free again")
+        assertEquals("free again", r.played.last())
+        assertEquals("\"words\" -> GAP AHEAD", r.heardLog.single())
+    }
+
+    @Test
+    fun aReplyThatNeverFinishesLetsTheCallsGo() {
+        val r = Rig()
+        r.say(gap)
+        r.reply("Gap 1.2.")
+        r.call("held")
+        r.pass(12_000)
+        assertEquals(listOf("Gap 1.2.", "held"), r.played)
+    }
+
+    @Test
+    fun aCriticalCallDoesNotWaitForTheAnswer() {
+        val r = Rig()
+        r.say(gap)
+        r.call("Safety car.", priority = 3)
+        r.reply("Gap 1.2.")
+        r.call("Red flag.", priority = 3)
+        assertEquals(listOf("Safety car.", "Gap 1.2.", "Red flag."), r.played)
     }
 
     @Test
