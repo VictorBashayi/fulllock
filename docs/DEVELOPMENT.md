@@ -103,9 +103,9 @@ Every packet on the control port (both directions) ends with a 12-byte trailer:
 | Pong (PC→phone) | 24 B: `[first 16 ping bytes][pcSession:8]` | 36 B |
 
 The phone computes RTT from the echoed timestamp and learns `pcSession` from the first valid pong.
+`level` is the engineer verbosity; the PC applies it only from the active phone's pings.
 The PC takes a question only from the active phone, acts once per `id`, and never changes the active
 phone or its address because of one. Older PCs reject it by size.
-`level` is the engineer verbosity; the PC applies it only from the active phone's pings.
 
 - Key: PBKDF2-HMAC-SHA256, 200,000 iterations, salt `"FullLock-pair-v1"`, over the normalized pair code (I/L→1, O→0, dashes and case ignored).
 - PC stores the code DPAPI-protected in `%APPDATA%\FullLock\pairing.json`. The phone stores the derived key wrapped by an AndroidKeyStore AES-GCM key.
