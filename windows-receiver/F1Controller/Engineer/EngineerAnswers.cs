@@ -188,7 +188,7 @@ public static class EngineerAnswers
     private static string Tyres(RaceState race, int? wheel)
     {
         if (!HasCarStatus(race)) return NoTyres;
-        if (wheel is int w) return $"{WheelName(w)} is {race.TyreWear[w]} percent worn, {race.TyreTemp[w]} degrees.";
+        if (wheel is int w) return $"{WheelName(w)} is {race.TyreWear[w]} percent worn{(race.TyreTemp[w] == 0 ? "" : $", {race.TyreTemp[w]} degrees")}.";
         int worst = Worst(race.TyreWear);
         return $"{CompoundName(race.TyreCompound)}, {Laps(race.TyreAgeLaps)} old. " +
             $"Worst is the {WheelNames[worst]}, {race.TyreWear[worst]} percent worn.";

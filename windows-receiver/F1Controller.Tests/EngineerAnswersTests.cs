@@ -141,6 +141,7 @@ public class EngineerAnswersTests
     public void OneWheel()
     {
         var s = Snap(Snapshots.Make(wear: new byte[] { 41, 30, 20, 10 }, temps: new byte[] { 98, 96, 101, 99 }));
+        Assert.Equal("Front left is 10 percent worn.", Ask(Topic.Tyres, Snap(Snapshots.Make(temps: new byte[4])), Target.FrontLeft));
         Assert.Equal("Rear right is 99 degrees.", Ask(Topic.TyreTemps, s, Target.RearRight));
         Assert.Equal("Front left is 41 percent worn, 98 degrees.", Ask(Topic.Tyres, s, Target.FrontLeft));
     }
