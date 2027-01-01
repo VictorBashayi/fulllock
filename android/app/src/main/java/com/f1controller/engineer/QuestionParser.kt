@@ -30,10 +30,10 @@ val RACE_WORDS: List<String> = """
     how doing looking going status update report
     say again repeat what did copy roger understood got thanks ok okay
     quiet silence shut up leave alone stop talking talk speak don't no not why
-    pit pits pitting pitted pitstop box boxing undercut teammate leader leading lead penalty penalties warnings
+    pit pits pitting pitted box boxing undercut teammate leader leading lead penalty penalties warnings
     warning limits delta fastest engine gearbox brake brakes stopped traffic latest heavy pace strategy next
     intermediates wets stay out come in who who's when make end finish part half every gaps much life longer
-    survive number need will can which should risk good more
+    survive number need will can which should risk good more keep did very
     a an the is are was were be it it's of on to at for and or my your you we us our do does has have had if this
     that these those them under with about from now then just so very too there here some any can't
     what's where's how's who'll mate yeah yes please tell give let know bit right
@@ -44,13 +44,17 @@ val RACE_WORDS: List<String> = """
 
 // Answers the engineer doesn't have yet, whatever else the sentence says.
 private val NOT_YET = setOf(
-    "pit", "pits", "pitting", "pitted", "pitstop", "box", "boxing", "undercut", "teammate", "leader", "leading",
+    "pit", "pits", "pitting", "pitted", "box", "boxing", "undercut", "teammate", "leader", "leading",
     "lead", "penalty", "penalties", "warning", "warnings", "limits", "delta", "fastest", "engine", "gearbox",
     "brake", "brakes", "stopped", "traffic", "places", "latest", "heavy", "pace", "strategy", "intermediates",
     "wets", "finish",
 )
 private val COPY = setOf("copy", "roger", "understood", "got", "thanks")
 private val COPY_FILLER = COPY + setOf("that", "it", "ok", "okay", "mate", "yeah", "yes")
+// "you are very quiet" is a remark, not an order to stop the calls.
+private val QUIET = setOf("quiet", "silence")
+private val QUIET_FILLER = QUIET +
+    setOf("please", "be", "keep", "now", "just", "ok", "okay", "mate", "yeah", "you", "can", "for", "a", "bit")
 
 /** Matches on topic words, not whole sentences. When two readings are possible, says so rather than guess. */
 class QuestionParser {
@@ -80,7 +84,8 @@ class QuestionParser {
             return Heard.Ask(topic, Target.NONE)
         }
 
-        val ahead = words.any("ahead", "front")
+        // "front" alone is usually a wheel or a wing.
+        val ahead = "ahead" in words || words.all("in", "front")
         val behind = "behind" in words
         if (ahead && behind) return Heard.Unknown
         val named = when {
@@ -89,10 +94,13 @@ class QuestionParser {
             else -> null
         }
         val iAm = words.any("i'm", "i'll") || words.all("am", "i") || words.all("can", "i")
+        // "how far behind am i" measures us, so it means the car ahead. "gap ahead" or "the car ahead" name the car.
+        val aboutUs = topic == Topic.GAP && named != null && ("i'm" in words || words.all("am", "i"))
+        val carNamed = words.any("gap", "gaps", "interval", "car", "guy")
+        // "the car i'm behind" could be read either way.
+        if (aboutUs && carNamed && "i'm" in words) return Heard.Unknown
         val target = when {
-            // "how far behind am i" asks about the car ahead.
-            topic == Topic.GAP && named != null && iAm ->
-                if (named == Target.AHEAD) Target.BEHIND else Target.AHEAD
+            aboutUs && !carNamed -> if (named == Target.AHEAD) Target.BEHIND else Target.AHEAD
             named != null -> named
             topic == Topic.CATCHING -> chased(words, iAm) ?: lastTarget ?: Target.AHEAD
             else -> lastTarget ?: Target.AHEAD
@@ -145,25 +153,27 @@ class QuestionParser {
             (tyres || "these" in w) && w.any("old", "age") ||
                 (tyres || "these" in w) && w.all("laps", "on") -> Topic.TYRE_AGE
             w.any("battery", "charge", "deployment") -> Topic.BATTERY
-            tyres || w.any("grip", "wear", "worn") -> Topic.TYRES
+            tyres || w.any("grip", "wear", "worn") ||
+                w.any("front", "rear") && w.any("left", "right") && "in" !in w -> Topic.TYRES
             w.any("fuel", "save", "saving", "lift") -> Topic.FUEL
             "safety" in w || w.any("flag", "flags") -> Topic.FLAGS
             w.any("rain", "raining", "rainy", "weather", "wet", "damp", "forecast") -> Topic.RAIN
             w.any("damage", "damaged", "broken", "wing", "floor", "diffuser") -> Topic.DAMAGE
             w.any("sector", "sectors") && "best" !in w ||
                 w.any("losing", "lose", "lost") && w.any("where", "time", "sector", "sectors") -> Topic.SECTOR_LOSS
-            lap && w.any("left", "remaining", "many", "go", "final") ||
+            lap && (w.any("left", "remaining", "many", "final") || w.all("to", "go")) ||
                 w.all("how", "long") && w.any("left", "go") ||
                 w.all("how", "far", "go") ||
                 // "is this the last lap", as opposed to "what is my last lap".
                 lap && w.all("is", "last") && w.any("this", "it") && "my" !in w ||
-                "lap" in w && "what" in w && w.any("on", "we", "it") && "time" !in w -> Topic.LAPS_LEFT
+                "lap" in w && "what" in w && w.any("on", "we", "it") &&
+                    !w.any("time", "last", "that", "did", "was") -> Topic.LAPS_LEFT
             "best" in w && !w.any("sector", "sectors") -> Topic.BEST_LAP
-            lap && w.any("last", "previous", "time", "times", "was") -> Topic.LAST_LAP
+            lap && w.any("last", "previous", "time", "times", "was", "did") -> Topic.LAST_LAP
             w.any("catch", "catching", "caught", "closing", "gaining", "pulling") -> Topic.CATCHING
             w.any("gap", "interval", "far", "close") -> Topic.GAP
             // A bare "and behind" carries on from the last car question.
-            w.any("ahead", "behind", "front") ->
+            w.any("ahead", "behind") || w.all("in", "front") ->
                 if (lastTopic == Topic.CATCHING) Topic.CATCHING else Topic.GAP
             w.any("position", "place", "p") || w.all("where", "am", "i") -> Topic.POSITION
             w.any("status", "update", "report") ||
@@ -179,8 +189,8 @@ class QuestionParser {
             // "he" has no topic here: it's a question about another car that we can't answer.
             w.any("he", "him", "his") -> Heard.NotYet
             "why" in w -> Heard.Unknown
-            w.any("quiet", "silence") || w.all("shut", "up") || w.all("leave", "alone") ||
-                talking && w.any("stop", "don't", "no", "not") -> Heard.Quiet
+            w.any { it in QUIET } && QUIET_FILLER.containsAll(w) || w.all("shut", "up") || w.all("leave", "alone") ||
+                talking && w.any("stop", "don't", "no", "not", "much") -> Heard.Quiet
             talking -> Heard.Talk
             "repeat" in w || "again" in w && w.any("say", "come", "that", "what") ||
                 w.all("what", "say") -> Heard.SayAgain

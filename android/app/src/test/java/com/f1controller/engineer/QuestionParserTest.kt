@@ -14,6 +14,8 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     gapAhead to listOf(
         "what's the gap to the car ahead", "how far is the guy in front", "gap", "what's the gap",
         "how far behind am i", "how far is he ahead of me", "how close is the car in front", "[unk] gap [unk] ahead",
+        "can i have the gap ahead", "am i close to the car ahead", "how far am i from the guy in front", "and in front",
+        "how far am i behind him",
     ),
     gapBehind to listOf(
         "gap behind", "who's close behind me how far", "how far ahead am i", "what's the gap to the guy behind",
@@ -34,11 +36,12 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ),
     ask(Topic.TYRES) to listOf(
         "how are my tyres", "how are my tires", "how are the tyres holding up", "copy that how are my tyres",
-        "how's the front left tyre", "do i need to save my tyres",
+        "how's the front left tyre", "do i need to save my tyres", "how's the front left", "how's the front left looking", "how's the rear right",
     ),
     ask(Topic.TYRE_TEMPS) to listOf("tyre temperatures", "what are my tire temps", "are the tyres too hot"),
     ask(Topic.TYRE_AGE) to listOf("how old are these tyres", "what's the tyre age", "how many laps on these tyres"),
-    ask(Topic.LAST_LAP) to listOf("what was my last lap", "last lap time", "how was that lap", "what is my last lap"),
+    ask(Topic.LAST_LAP) to listOf("what was my last lap", "last lap time", "how was that lap", "what is my last lap",
+        "how did that lap go", "what did i do on the last lap"),
     ask(Topic.BEST_LAP) to listOf("my best lap", "what's my best time"),
     ask(Topic.SECTOR_LOSS) to listOf("where am i losing time", "how was that sector", "which sector am i losing in"),
     ask(Topic.FUEL) to listOf(
@@ -51,7 +54,8 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.SUMMARY) to listOf("how are we doing", "how am i doing mate", "give me an update", "how's it going"),
     Heard.SayAgain to listOf("say again", "can you say that again", "repeat that", "come again", "what did you say"),
     Heard.Copy to listOf("copy that", "copy", "roger", "ok got it", "understood mate"),
-    Heard.Quiet to listOf("quiet please", "leave me alone", "stop talking", "shut up", "don't talk to me", "be quiet"),
+    Heard.Quiet to listOf("quiet please", "leave me alone", "stop talking", "shut up", "don't talk to me", "be quiet",
+        "keep quiet for a bit", "you talk too much"),
     Heard.Talk to listOf("you can talk", "you can talk now", "you can speak again"),
     Heard.NotYet to listOf(
         "when should i pit", "box this lap", "if i pit under this safety car what do i lose",
@@ -66,7 +70,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ),
     Heard.Unknown to listOf(
         "", "banana", "[unk]", "how are [unk]", "the car", "gap ahead and behind", "why are you so quiet",
-        "what are you doing", "my best sector",
+        "what are you doing", "my best sector", "you are very quiet", "it's quiet", "what's the gap to the car i'm behind",
     ),
 )
 
