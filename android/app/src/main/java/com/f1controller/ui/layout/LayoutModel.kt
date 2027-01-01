@@ -11,6 +11,7 @@ enum class Control(val label: String, val minDp: Pair<Int, Int>, val round: Bool
     INFO("RACE INFO", 120 to 28),
     BACK("BACK", 64 to 40),
     START("START", 64 to 40),
+    RADIO("RADIO", 64 to 40),
     GEAR_DOWN("GEAR DOWN", 90 to 56),
     ERS("ERS", 80 to 56),
     DRS("DRS", 80 to 56),
@@ -126,8 +127,25 @@ fun decode(s: String?, aspect: Float = DEFAULT_ASPECT): Layout {
         val valid = b.x >= 0f && b.y >= 0f && b.w > 0f && b.h > 0f && b.right <= 1f + EPS && b.bottom <= 1f + EPS
         if (valid) c to b else null
     }.toMap()
-    return defaultLayout(aspect).mapValues { (c, d) -> saved[c] ?: d }
+    val base = defaultLayout(aspect).mapValues { (c, d) -> saved[c] ?: d }
+    // RADIO has no default box (withRadio adds it), so only a saved one is kept
+    return saved[Control.RADIO]?.let { base + (Control.RADIO to it) } ?: base
 }
+
+/** [l] with a RADIO box cut from the top of the centre view; a layout that already has one is left alone. */
+fun withRadio(l: Layout): Layout {
+    if (Control.RADIO in l) return l
+    val c = l.getValue(Control.CENTER)
+    val h = c.h * 0.18f
+    return l + (Control.RADIO to c.copy(h = h)) +
+        (Control.CENTER to c.copy(y = c.y + h + 0.01f, h = c.h - h - 0.01f))
+}
+
+/** The editor's Reset: default boxes, keeping the swapped sides and RADIO if [current] had it. */
+fun resetLayout(current: Layout, aspect: Float, swapped: Boolean): Layout =
+    defaultLayout(aspect)
+        .let { if (swapped) swapPedals(it) else it }
+        .let { if (Control.RADIO in current) withRadio(it) else it }
 
 /** Swap sides: the pedals trade places, nothing else moves. */
 fun swapPedals(l: Layout): Layout =
