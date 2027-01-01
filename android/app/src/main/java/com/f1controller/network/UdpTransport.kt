@@ -286,10 +286,13 @@ class UdpTransport {
         val s = session.get() ?: return false
         val pcSession = s.verifier.pcSession ?: return false
         val payload = writeQuestion(questionId.getAndIncrement() and 0xFFFF, topic, target)
-        // Own thread: the caller may be the UI thread, and sendLoop must not wait on this
+        // Own thread: the caller may be the UI thread, which can't send or wait out the gaps
         thread(name = "udp-question", isDaemon = true) {
             val size = QUESTION_SIZE + PacketAuth.TRAILER_SIZE
             val packet = DatagramPacket(ByteArray(size), size)
+            // PacketAuth makes a thread's Mac on first use: do that here, not under sendLock where
+            // sendLoop would wait for it. Overwritten by the first send; takes no counter value.
+            s.auth.seal(PacketAuth.DIR_PHONE_TO_PC, pcSession + s.nonce, payload, QUESTION_SIZE, 0, packet.data)
             repeat(3) {
                 if (!isCurrent(s)) return@thread
                 try {
