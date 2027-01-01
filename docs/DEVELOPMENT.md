@@ -99,9 +99,12 @@ Every packet on the control port (both directions) ends with a 12-byte trailer:
 | Discovery beacon (port 5556, broadcast) | 11 B: `[0xFFFFFFFB:u32]["FLRX"][controlPort:u16 LE][version:u8 = 0x02]` | 11 B, no trailer: an unauthenticated hint |
 | Control (phone→PC) | 18 B (above) | 30 B |
 | Ping (phone→PC, 10 Hz) | 25 B: `[0xFFFFFFFF:u32][seq:u32][timestamp_us:u64][level:u8][phoneNonce:8]` | 37 B |
+| Question (phone→PC, sent 3× 30 ms apart) | 8 B: `[0xFFFFFFFA:u32][id:u16][topic:u8][target:u8]` | 20 B, `ctx` and counter as for control |
 | Pong (PC→phone) | 24 B: `[first 16 ping bytes][pcSession:8]` | 36 B |
 
 The phone computes RTT from the echoed timestamp and learns `pcSession` from the first valid pong.
+The PC takes a question only from the active phone, acts once per `id`, and never changes the active
+phone or its address because of one. Older PCs reject it by size.
 `level` is the engineer verbosity; the PC applies it only from the active phone's pings.
 
 - Key: PBKDF2-HMAC-SHA256, 200,000 iterations, salt `"FullLock-pair-v1"`, over the normalized pair code (I/L→1, O→0, dashes and case ignored).

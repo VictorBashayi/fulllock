@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using F1Controller.Engineer;
 using F1Controller.Security;
 using F1Controller.Transport;
 using Xunit;
@@ -11,7 +12,8 @@ namespace F1Controller.Tests;
 public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
 {
     static readonly byte[] Key = RandomNumberGenerator.GetBytes(32);
-    static readonly byte[] Nonce = [1, 2, 3, 4, 5, 6, 7, 8];
+    byte[] Nonce = [1, 2, 3, 4, 5, 6, 7, 8];
+    void Nonce2() => Nonce = [9, 9, 9, 9, 9, 9, 9, 9];
 
     readonly Session _session = new(Key);
     readonly CancellationTokenSource _cts = new();
@@ -61,6 +63,71 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         BinaryPrimitives.WriteUInt32LittleEndian(p, ++_seq);
         BinaryPrimitives.WriteInt16LittleEndian(p.AsSpan(12), steer);
         return Seal(key ?? Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. Nonce], p, ++_ctr);
+    }
+
+    byte[] Question(ushort id)
+    {
+        var p = Convert.FromHexString("FAFFFFFF00000501");
+        BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(4), id);
+        return Seal(Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. Nonce], p, ++_ctr);
+    }
+
+    static async Task Until(Func<bool> done)
+    {
+        for (int i = 0; i < 200 && !done(); i++) await Task.Delay(10);
+        Assert.True(done());
+    }
+
+    [Fact]
+    public async Task RepeatedQuestionFiresOnceAndLeavesControlStatsAlone()
+    {
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<Question>();
+        _rx.OnQuestion += asked.Enqueue;
+        await PairAsync();
+        await _phone.SendAsync(Control(0x4000), _pc);
+        await Until(() => _rx.IsReceiving);
+        var last = _rx.LastPacket;
+
+        for (int i = 0; i < 3; i++) await _phone.SendAsync(Question(7), _pc);
+        await _phone.SendAsync(Question(8), _pc); // arriving proves the three before it were handled
+        await Until(() => asked.Any(q => q.Id == 8));
+
+        Assert.Equal([new Question(7, 5, 1), new Question(8, 5, 1)], asked);
+        Assert.Equal(last, _rx.LastPacket);
+        Assert.Equal(0, _rx.PacketLossPercent);
+        Assert.Equal(0, _rx.RejectedPackets);
+    }
+
+    [Fact]
+    public async Task ThrowingQuestionSubscriberDoesNotStopTheControls()
+    {
+        int asked = 0, controls = 0;
+        _rx.OnQuestion += _ => { Interlocked.Increment(ref asked); throw new InvalidOperationException("boom"); };
+        _rx.OnPacketReceived += (_, _) => Interlocked.Increment(ref controls);
+        await PairAsync();
+        await _phone.SendAsync(Control(0), _pc);
+        await _phone.SendAsync(Question(7), _pc);
+        await _phone.SendAsync(Question(7), _pc);
+        await _phone.SendAsync(Control(0), _pc);
+        await Until(() => controls == 2);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public async Task NewPhoneClearsTheLastQuestionId()
+    {
+        int asked = 0;
+        _rx.OnQuestion += _ => Interlocked.Increment(ref asked);
+        await PairAsync();
+        await _phone.SendAsync(Control(0), _pc);
+        await _phone.SendAsync(Question(7), _pc);
+        await Until(() => asked == 1);
+
+        Nonce2(); // the app reconnected: new nonce
+        await PairAsync();
+        await _phone.SendAsync(Control(0), _pc);
+        await _phone.SendAsync(Question(7), _pc);
+        await Until(() => asked == 2);
     }
 
     async Task<byte[]?> Recv(int ms)

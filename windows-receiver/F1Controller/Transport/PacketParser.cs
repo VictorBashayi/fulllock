@@ -29,6 +29,18 @@ public readonly record struct ControlPacket(
         ping.Length > PingSize && ping[PingSize] <= 3 ? ping[PingSize] : 2;
 
     /// <summary>
+    /// A radio-button question from the phone (8 bytes, little-endian):
+    /// [marker:u32][id:u16][topic:u8][target:u8]. Sealed like a control packet.
+    /// </summary>
+    public const uint QuestionMarker = 0xFFFFFFFA;
+    public const int QuestionSize = 8;
+
+    public static Engineer.Question? ParseQuestion(ReadOnlySpan<byte> data) =>
+        data.Length == QuestionSize && BinaryPrimitives.ReadUInt32LittleEndian(data) == QuestionMarker
+            ? new Engineer.Question(BinaryPrimitives.ReadUInt16LittleEndian(data[4..]), data[6], data[7])
+            : null;
+
+    /// <summary>
     /// Game state sent back to the phone (16 bytes, little-endian):
     /// [marker:u32][gear:i8][revLightsPct:u8][drsAllowed:u8][drsOpen:u8]
     /// [speedKph:u16][rpm:u16][ersPct:u8][ersMode:u8][pitLimiter:u8][reserved:u8]

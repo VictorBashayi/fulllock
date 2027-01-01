@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Net;
+using F1Controller.Engineer;
 using F1Controller.Security;
 using F1Controller.Transport;
 using Xunit;
@@ -40,6 +41,13 @@ public class SessionTests
             var p = new byte[ControlPacket.Size];
             BinaryPrimitives.WriteUInt32LittleEndian(p, ++_seq);
             return Seal(PacketAuth.DirPhoneToPc, Ctx(PcSession), p, ctr ?? ++Ctr);
+        }
+
+        public byte[] Question(uint marker = ControlPacket.QuestionMarker)
+        {
+            var p = Convert.FromHexString("FAFFFFFF34120501");
+            BinaryPrimitives.WriteUInt32LittleEndian(p, marker);
+            return Seal(PacketAuth.DirPhoneToPc, Ctx(PcSession), p, ++Ctr);
         }
 
         byte[] Seal(byte dir, byte[] ctx, byte[] payload, uint ctr)
@@ -409,6 +417,72 @@ public class SessionTests
         Assert.Equal(2, s.RejectedPackets);
         Pair(s, phone, EpA);
         Assert.Equal(2, s.RejectedPackets);
+    }
+
+    [Fact]
+    public void ActivePhonesQuestionIsAcceptedWithoutMovingTheEndPoint()
+    {
+        var s = NewSession();
+        var phone = new Phone(0x11);
+        Pair(s, phone, EpA);
+        var d = phone.Question();
+        Assert.Equal(AcceptResult.Question, s.Accept(d, EpB, out int n));
+        Assert.Equal(ControlPacket.QuestionSize, n);
+        Assert.Equal(new Question(0x1234, 5, 1), ControlPacket.ParseQuestion(d.AsSpan(0, n)));
+        Assert.Equal(EpA, s.ActiveEndPoint);
+        Assert.Equal(AcceptResult.Control, Accept(s, phone.Control(), EpA));
+    }
+
+    [Fact]
+    public void QuestionBeforeAnyControlIsRejected()
+    {
+        var s = NewSession();
+        var phone = new Phone(0x11);
+        Accept(s, phone.Ping(), EpA);
+        Assert.Equal(AcceptResult.Rejected, Accept(s, phone.Question(), EpA));
+        Assert.Null(s.ActiveEndPoint);
+        Assert.Equal(AcceptResult.ControlNewPhone, Accept(s, phone.Control(), EpA));
+    }
+
+    [Fact]
+    public void PendingPhonesQuestionIsRejected()
+    {
+        var s = NewSession();
+        Pair(s, new Phone(0x11), EpA);
+        var other = new Phone(0x21);
+        Accept(s, other.Ping(), EpB);
+        Assert.Equal(AcceptResult.Rejected, Accept(s, other.Question(), EpB));
+        Assert.Equal(EpA, s.ActiveEndPoint);
+        Assert.Equal(AcceptResult.ControlNewPhone, Accept(s, other.Control(), EpB));
+    }
+
+    [Fact]
+    public void ReplayedQuestionIsRejected()
+    {
+        var s = NewSession();
+        var phone = new Phone(0x11);
+        Pair(s, phone, EpA);
+        var d = phone.Question();
+        Assert.Equal(AcceptResult.Question, Accept(s, d, EpA));
+        Assert.Equal(AcceptResult.Rejected, Accept(s, d, EpA));
+    }
+
+    [Fact]
+    public void QuestionWithWrongMarkerIsRejected()
+    {
+        var s = NewSession();
+        var phone = new Phone(0x11);
+        Pair(s, phone, EpA);
+        Assert.Equal(AcceptResult.Rejected, Accept(s, phone.Question(0xFFFFFFF0), EpA));
+    }
+
+    [Fact]
+    public void QuestionBytesFromThePhoneParse()
+    {
+        // same vector as QuestionPacketTest.kt
+        var bytes = Convert.FromHexString("FAFFFFFF34120501");
+        Assert.Equal(new Question(0x1234, 5, 1), ControlPacket.ParseQuestion(bytes));
+        Assert.Null(ControlPacket.ParseQuestion(bytes.AsSpan(0, 7)));
     }
 
     [Fact]

@@ -28,6 +28,10 @@ import kotlin.concurrent.thread
  *
  * Pong packet (24 bytes): the first 16 bytes of the ping ‖ pcSession:8.
  *
+ * Question packet (8 bytes, one per [ask], sent 3×, see [writeQuestion]):
+ *   [0xFA 0xFF 0xFF 0xFF][id:u16][topic:u8][target:u8]
+ *   Repeats share an id and are dropped by the receiver.
+ *
  * Every datagram carries the PacketAuth trailer (spec §3); anything [PongVerifier]
  * rejects is dropped. Control packets go out only once a valid pong taught us pcSession.
  *
@@ -272,6 +276,29 @@ class UdpTransport {
                 _connectedServer.value = null
             }
         }
+    }
+
+    // Random start so a restarted app doesn't reuse the id the PC saw last
+    private val questionId = AtomicInteger(SecureRandom().nextInt(0x10000))
+
+    /** Asks the engineer; false (nothing sent) until a valid pong has arrived. */
+    fun ask(topic: Int, target: Int): Boolean {
+        val s = session.get() ?: return false
+        val pcSession = s.verifier.pcSession ?: return false
+        val payload = writeQuestion(questionId.getAndIncrement() and 0xFFFF, topic, target)
+        // Own thread: the caller may be the UI thread, and sendLoop must not wait on this
+        thread(name = "udp-question", isDaemon = true) {
+            val size = QUESTION_SIZE + PacketAuth.TRAILER_SIZE
+            val packet = DatagramPacket(ByteArray(size), size)
+            repeat(3) {
+                if (!isCurrent(s)) return@thread
+                try {
+                    sealAndSend(s, pcSession + s.nonce, payload, QUESTION_SIZE, packet)
+                } catch (_: Exception) {}
+                Thread.sleep(30)
+            }
+        }
+        return true
     }
 
     /** Seal + send under one lock so datagrams leave in ctr order. Throws if the socket is closed. */
