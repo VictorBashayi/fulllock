@@ -185,7 +185,7 @@ fun ControllerScreen(
                         Control.DRS -> DrsButton(game, buttonMask, onButton, fill)
                         Control.BACK -> PillButton("BACK", BTN_BACK, buttonMask, onButton, Palette.Text, fill)
                         Control.START -> PillButton("START", BTN_START, buttonMask, onButton, Palette.Cyan, fill)
-                        Control.RADIO -> onRadioTap?.let { RadioButton(radioListening, it, fill) }
+                        Control.RADIO -> onRadioTap?.let { RadioPill(radioListening, it, fill) }
                         Control.INFO -> race?.let { InfoStrip(it) }
                         Control.DPAD_UP -> DPadKey(BTN_DPAD_UP, Icons.Default.KeyboardArrowUp, buttonMask, onButton)
                         Control.DPAD_LEFT -> DPadKey(BTN_DPAD_LEFT, Icons.Default.KeyboardArrowLeft, buttonMask, onButton)
@@ -424,7 +424,7 @@ private fun PillButton(
 
 /** Looks like BACK/START but is not a pad button: fires on touch down and never writes transport.buttons. */
 @Composable
-private fun RadioButton(listening: Boolean, onTap: () -> Unit, modifier: Modifier) {
+private fun RadioPill(listening: Boolean, onTap: () -> Unit, modifier: Modifier) {
     val currentOnTap by rememberUpdatedState(onTap)
     val shape = RoundedCornerShape(24.dp)
     Box(
