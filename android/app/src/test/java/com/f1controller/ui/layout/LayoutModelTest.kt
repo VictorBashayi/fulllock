@@ -217,4 +217,29 @@ class LayoutModelTest {
         assertEquals(d, resetLayout(d, DEFAULT_ASPECT, false))
         assertEquals(moved[Control.RADIO], swapPedals(moved)[Control.RADIO])
     }
+
+    @Test
+    fun radioOffHidesTheBoxAndEditingKeepsIt() {
+        val saved = withRadio(defaultLayout())
+        val shown = shownLayout(saved, radio = false, aspect = DEFAULT_ASPECT)
+        assertEquals(saved - Control.RADIO, shown)
+        assertEquals(saved, savedAfterEdit(shown, saved, radio = false))
+        // With the box back, turning the radio on does not shrink the centre again
+        assertEquals(saved, shownLayout(savedAfterEdit(shown, saved, radio = false), radio = true, aspect = DEFAULT_ASPECT))
+    }
+
+    @Test
+    fun radioOnAddsTheBoxAndSavesWhatWasEdited() {
+        val saved = defaultLayout()
+        assertEquals(withRadio(saved), shownLayout(saved, radio = true, aspect = DEFAULT_ASPECT))
+        val edited = withRadio(saved)
+        assertEquals(edited, savedAfterEdit(edited, saved, radio = true))
+    }
+
+    @Test
+    fun aSavedRadioBoxThatNowCollidesIsCutAgain() {
+        val base = defaultLayout()
+        val saved = base + (Control.RADIO to base.getValue(Control.BRAKE))
+        assertEquals(withRadio(base), shownLayout(saved, radio = true, aspect = DEFAULT_ASPECT))
+    }
 }

@@ -19,4 +19,16 @@ class EngineerSettingsTest {
     fun levelNames() {
         assertEquals(listOf("Off", "Quiet", "Balanced", "Talkative"), ENGINEER_LEVEL_NAMES)
     }
+
+    @Test
+    fun repliesPlayAtAnyLevel() {
+        assertTrue(playsCall(CATEGORY_REPLY, 1, level = 0))
+        assertFalse(playsCall(0, 3, level = 0))
+        assertTrue(playsCall(0, 3, level = 1))
+    }
+
+    @Test
+    fun radioButtonStartsOff() {
+        assertFalse(EngineerSettings().radioButton)
+    }
 }

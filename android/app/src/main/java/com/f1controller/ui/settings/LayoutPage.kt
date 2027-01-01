@@ -11,11 +11,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.f1controller.ui.PedalSettings
 import com.f1controller.ui.layout.Control
+import com.f1controller.ui.layout.Layout
 import com.f1controller.ui.layout.swapPedals
 import com.f1controller.ui.theme.Palette
 
 @Composable
-fun RowScope.LayoutPage(pedalSettings: PedalSettings, onEdit: () -> Unit) {
+fun RowScope.LayoutPage(pedalSettings: PedalSettings, shown: Layout, onEdit: () -> Unit) {
     PreviewCard {
         // A tiny driving screen drawn from the saved boxes
         BoxWithConstraints(
@@ -25,7 +26,7 @@ fun RowScope.LayoutPage(pedalSettings: PedalSettings, onEdit: () -> Unit) {
                 .border(1.dp, Palette.PanelBorder, RoundedCornerShape(12.dp))
                 .padding(6.dp)
         ) {
-            pedalSettings.layout.forEach { (c, b) ->
+            shown.forEach { (c, b) ->
                 val color = when (c) {
                     Control.BRAKE -> Palette.Red.copy(alpha = 0.85f)
                     Control.THROTTLE -> Palette.Cyan.copy(alpha = 0.85f)

@@ -110,9 +110,9 @@ class EngineerRadio(
         }
     }
 
-    /** Shows/speaks/vibrates [call] if the chattiness allows it; [force] ignores chattiness (test call). */
+    /** Shows/speaks/vibrates [call] if the chattiness allows it or it answers a question; [force] ignores chattiness (test call). */
     fun play(call: RadioCall, force: Boolean = false) {
-        if (!force && !shouldPlay(settings.level, call.priority)) return
+        if (!force && !playsCall(call.category, call.priority, settings.level)) return
 
         val token = ++shown
         _current.value = call
@@ -135,6 +135,21 @@ class EngineerRadio(
             }
         }
     }
+
+    /** Silences speech now and drops what was queued; nothing is re-spoken after a reconnect. */
+    fun stopSpeech() {
+        try { tts.stop() } catch (_: Exception) {}
+        // Forget the utterances, or their watchdogs would take them for a frozen engine
+        inFlight.clear()
+        started.clear()
+        engineTalking = false
+        retryToken = 0
+        speaking = false
+        clearIfDone()
+    }
+
+    /** The radio button's "go ahead". */
+    fun buzz() = vibrator.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
 
     /** Speaks [call]; if the engine refuses it, reconnects. Returns whether a done callback will come. */
     private fun speakOrRecover(call: RadioCall, token: Int): Boolean {

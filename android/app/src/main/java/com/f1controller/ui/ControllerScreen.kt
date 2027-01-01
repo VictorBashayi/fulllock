@@ -101,7 +101,8 @@ fun ControllerScreen(
     layout: Layout = pedalSettings.layout,
     /** Null = radio off: no RADIO button, even if the layout has a box for it. */
     onRadioTap: (() -> Unit)? = null,
-    radioListening: Boolean = false,
+    /** Read inside the button only, so listening redraws nothing else. */
+    radioListening: () -> Boolean = { false },
     modifier: Modifier = Modifier,
     /** Edit mode draws its touch layer here, in the same box (content width, height) as the controls. */
     overlay: (@Composable BoxScope.(Dp, Dp) -> Unit)? = null,
@@ -424,7 +425,8 @@ private fun PillButton(
 
 /** Looks like BACK/START but is not a pad button: fires on touch down and never writes transport.buttons. */
 @Composable
-private fun RadioPill(listening: Boolean, onTap: () -> Unit, modifier: Modifier) {
+private fun RadioPill(isListening: () -> Boolean, onTap: () -> Unit, modifier: Modifier) {
+    val listening = isListening()
     val currentOnTap by rememberUpdatedState(onTap)
     val shape = RoundedCornerShape(24.dp)
     Box(

@@ -1,6 +1,8 @@
 package com.f1controller
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -10,7 +12,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -21,16 +25,19 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -43,6 +50,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.f1controller.engineer.EngineerRadio
 import com.f1controller.engineer.EngineerSettings
+import com.f1controller.engineer.QuestionParser
+import com.f1controller.engineer.RadioListener
+import com.f1controller.engineer.RadioTalk
+import com.f1controller.engineer.shouldPlay
 import com.f1controller.input.SteeringProcessor
 import com.f1controller.network.DiscoveryListener
 import com.f1controller.network.PacketAuth
@@ -77,6 +88,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.unit.Dp
 import com.f1controller.ui.layout.defaultLayout
 import com.f1controller.ui.layout.encode
+import com.f1controller.ui.layout.savedAfterEdit
+import com.f1controller.ui.layout.shownLayout
 import com.f1controller.ui.layout.swapPedals
 import com.f1controller.ui.settings.LapTimesPage
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,6 +121,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val pedalSettings = PedalSettings()
     private val engineerSettings = EngineerSettings()
     private lateinit var engineerRadio: EngineerRadio
+    private lateinit var radioListener: RadioListener
+    private lateinit var radioTalk: RadioTalk
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     // Sensor callbacks run here instead of the UI thread, so Compose frames
     // can't delay steering updates.
@@ -162,7 +178,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         lifecycleScope.launch { transport.connectedServer.collect { it?.let(::saveServer) } }
         transport.engineerLevel = { engineerSettings.level }
         engineerRadio = EngineerRadio(this, engineerSettings, lifecycleScope)
-        lifecycleScope.launch { transport.radio.collect { engineerRadio.play(it) } }
+        radioListener = RadioListener(this)
+        radioTalk = createRadioTalk()
+        lifecycleScope.launch {
+            transport.radio.collect { if (radioOn()) radioTalk.onCall(it) else engineerRadio.play(it) }
+        }
+        lifecycleScope.launch { transport.race.collect { r -> r?.let { radioTalk.onLap(it.currentLap) } } }
         if (transport.autoConnect) transport.connect()
         discovery.start()
 
@@ -181,6 +202,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     pedalSettings = pedalSettings,
                     engineerSettings = engineerSettings,
                     engineerRadio = engineerRadio,
+                    radioListener = radioListener,
+                    radioListening = radioTalk.listening,
+                    // Called from inside touch handling, so only queue the work
+                    onRadioTap = ::tapRadio,
+                    onRadioButton = ::setRadioButton,
                     discovery = discovery,
                     pairingUi = pairingUi,
                     computePairingStatus = ::computePairingStatus,
@@ -201,6 +227,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_FASTEST, sensorHandler)
         sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_FASTEST, sensorHandler)
         sensorListenerActive = true
+        // The microphone permission can be taken away in system settings
+        if (engineerSettings.radioButton) {
+            setRadioButton(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        }
     }
 
     override fun onPause() {
@@ -208,6 +238,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // Unregister steering sensor listener (the logger has its own registration)
         sensorManager.unregisterListener(this)
         sensorListenerActive = false
+        radioTalk.cancel()  // releases the microphone
         // Steering is frozen while paused; send neutral input instead of the last value
         transport.steer = 0
         transport.throttle = 0
@@ -221,9 +252,52 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         sensorLogger.stopRecording()
         transport.disconnect()
         discovery.stop()
+        radioListener.shutdown()
         engineerRadio.shutdown()
         releaseWifiLock()
         sensorThread.quitSafely()
+    }
+
+    // ---- Radio button ----
+
+    private fun radioOn() =
+        engineerSettings.radioButton && radioListener.state.value != RadioListener.State.MISSING
+
+    private fun setRadioButton(on: Boolean) {
+        engineerSettings.radioButton = on
+        if (on) radioListener.load()
+        else {
+            radioTalk.stop()
+            radioListener.unload()
+        }
+    }
+
+    private fun tapRadio() {
+        mainHandler.post {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) radioTalk.tap()
+        }
+    }
+
+    private fun createRadioTalk(): RadioTalk {
+        val parser = QuestionParser()
+        return RadioTalk(
+            ready = { radioListener.state.value == RadioListener.State.READY },
+            listen = radioListener::start,
+            cancelListen = radioListener::cancel,
+            stopSpeech = engineerRadio::stopSpeech,
+            buzz = engineerRadio::buzz,
+            play = { engineerRadio.play(it) },
+            wanted = { shouldPlay(engineerSettings.level, it.priority) },
+            ask = transport::ask,
+            parse = parser::parse,
+            resetParser = parser::reset,
+            after = { ms, run ->
+                val job = lifecycleScope.launch { delay(ms); run() }
+                val cancel: () -> Unit = { job.cancel() }
+                cancel
+            },
+            now = SystemClock::elapsedRealtime,
+        )
     }
 
     // ---- Receiver discovery ----
@@ -337,6 +411,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         engineerSettings.level = prefs.getInt("engineer_level", engineerSettings.level)
         engineerSettings.voice = prefs.getBoolean("engineer_voice", engineerSettings.voice)
         engineerSettings.vibrate = prefs.getBoolean("engineer_vibrate", engineerSettings.vibrate)
+        engineerSettings.radioButton = prefs.getBoolean("engineer_radio_button", engineerSettings.radioButton)
         steeringProcessor.madgwick.beta = prefs.getFloat("beta", steeringProcessor.madgwick.beta)
         steeringProcessor.lockAngleDeg = prefs.getFloat("lock_angle", steeringProcessor.lockAngleDeg)
         steeringProcessor.deadzoneDeg = prefs.getFloat("deadzone", steeringProcessor.deadzoneDeg)
@@ -375,6 +450,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             .putInt("engineer_level", engineerSettings.level)
             .putBoolean("engineer_voice", engineerSettings.voice)
             .putBoolean("engineer_vibrate", engineerSettings.vibrate)
+            .putBoolean("engineer_radio_button", engineerSettings.radioButton)
             .putFloat("beta", steeringProcessor.madgwick.beta)
             .putFloat("lock_angle", steeringProcessor.lockAngleDeg)
             .putFloat("deadzone", steeringProcessor.deadzoneDeg)
@@ -458,6 +534,10 @@ fun F1ControllerApp(
     pedalSettings: PedalSettings,
     engineerSettings: EngineerSettings,
     engineerRadio: EngineerRadio,
+    radioListener: RadioListener,
+    radioListening: StateFlow<Boolean>,
+    onRadioTap: () -> Unit,
+    onRadioButton: (Boolean) -> Unit,
     discovery: DiscoveryListener,
     pairingUi: PairingUiState,
     computePairingStatus: () -> PairingStatus,
@@ -501,11 +581,20 @@ fun F1ControllerApp(
     // Hoisted above the NavHost so a trip to the IMU logger comes back to the same page
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val paired = transport.auth != null // the status says LOOKING, not NEEDS_PAIRING, while the PC is away
+    // MISSING is fixed at start-up, so a plain read is enough
+    val radioOn = engineerSettings.radioButton && radioListener.state.value != RadioListener.State.MISSING
+    val listening = radioListening.collectAsState()
+    val aspect = LocalConfiguration.current.let { contentAspect(it.screenWidthDp, it.screenHeightDp) }
+    // The saved layout as this screen size and radio setting draw it
+    val shown = remember(pedalSettings.layout, radioOn, aspect) { shownLayout(pedalSettings.layout, radioOn, aspect) }
+    // The NavHost keeps its first graph, so its screens must read these through State
+    val currentShown by rememberUpdatedState(shown)
+    val currentRadioOn by rememberUpdatedState(radioOn)
 
     NavHost(navController = navController, startDestination = ROUTE_CONTROLLER) {
         @Composable
         fun Driving(
-            layout: Layout = pedalSettings.layout,
+            layout: Layout = currentShown,
             modifier: Modifier = Modifier,
             overlay: (@Composable BoxScope.(Dp, Dp) -> Unit)? = null,
         ) = ControllerScreen(
@@ -521,15 +610,20 @@ fun F1ControllerApp(
             pairingStatus = pairingUi.status,
             onRepair = openSheet,
             layout = layout,
+            onRadioTap = if (currentRadioOn) onRadioTap else null,
+            radioListening = { listening.value },
             modifier = modifier,
             overlay = overlay,
         )
         composable(ROUTE_CONTROLLER) { Driving() }
         composable(ROUTE_LAYOUT_EDIT) {
             LayoutEditor(
-                initial = pedalSettings.layout,
+                initial = currentShown,
                 swapped = pedalSettings.swapPedals,
-                onDone = { pedalSettings.layout = it; navController.popBackStack() },
+                onDone = {
+                    pedalSettings.layout = savedAfterEdit(it, pedalSettings.layout, currentRadioOn)
+                    navController.popBackStack()
+                },
                 onCancel = { navController.popBackStack() },
             ) { layout, modifier, overlay -> Driving(layout, modifier, overlay) }
         }
@@ -548,9 +642,9 @@ fun F1ControllerApp(
                             navController.navigate(ROUTE_LOGGER)
                         }
                         SettingsPage.PEDALS -> PedalsPage(pedalSettings)
-                        SettingsPage.LAYOUT -> LayoutPage(pedalSettings) { navController.navigate(ROUTE_LAYOUT_EDIT) }
+                        SettingsPage.LAYOUT -> LayoutPage(pedalSettings, currentShown) { navController.navigate(ROUTE_LAYOUT_EDIT) }
                         SettingsPage.STEERING -> SteeringPage(steeringProcessor)
-                        SettingsPage.ENGINEER -> EngineerPage(engineerSettings, engineerRadio)
+                        SettingsPage.ENGINEER -> EngineerPage(engineerSettings, engineerRadio, radioListener, onRadioButton)
                         SettingsPage.LAP_TIMES -> LapTimesPage(transport)
                         SettingsPage.ABOUT -> AboutPage(versionName, onShowWalkthrough)
                     }

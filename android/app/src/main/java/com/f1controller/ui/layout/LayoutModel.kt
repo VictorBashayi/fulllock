@@ -141,6 +141,19 @@ fun withRadio(l: Layout): Layout {
         (Control.CENTER to c.copy(y = c.y + h + 0.01f, h = c.h - h - 0.01f))
 }
 
+/** [saved] as drawn: no RADIO box with the radio off; with it on, one that now collides is cut again. */
+fun shownLayout(saved: Layout, radio: Boolean, aspect: Float): Layout = when {
+    !radio -> saved - Control.RADIO
+    Control.RADIO in overlapping(saved, aspect) -> withRadio(saved - Control.RADIO)
+    else -> withRadio(saved)
+}
+
+/** The editor's result as stored: with the radio off it never saw the saved RADIO box, so put it back. */
+fun savedAfterEdit(edited: Layout, saved: Layout, radio: Boolean): Layout {
+    val box = saved[Control.RADIO]
+    return if (!radio && box != null) edited + (Control.RADIO to box) else edited
+}
+
 /** The editor's Reset: default boxes, keeping the swapped sides and RADIO if [current] had it. */
 fun resetLayout(current: Layout, aspect: Float, swapped: Boolean): Layout =
     defaultLayout(aspect)

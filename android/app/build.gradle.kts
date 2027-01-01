@@ -29,6 +29,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }  // phones; vosk and jna are native
     }
 
     signingConfigs {
@@ -101,6 +102,10 @@ dependencies {
 
     // QR scanner for pairing (Apache-2.0; see assets/THIRD-PARTY-NOTICES.txt)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
+    // Offline speech recognition for the radio button (see assets/THIRD-PARTY-NOTICES.txt)
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
 
     testImplementation("junit:junit:4.13.2")
 
