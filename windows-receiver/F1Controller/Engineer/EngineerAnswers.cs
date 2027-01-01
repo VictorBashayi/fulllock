@@ -94,6 +94,7 @@ public static class EngineerAnswers
     {
         int lap = s.Race.Timing.CurrentLap, total = s.Race.TotalLaps;
         if (!s.IsRace || total == 0) return "No race distance in this session.";
+        if (s.Race.Timing.Finished || lap > total) return "The race is over.";
         if (lap == 0) return NoData;
         return lap >= total ? "This is the last lap." : $"Lap {lap} of {total}, {total - lap} to go after this one.";
     }
@@ -164,6 +165,7 @@ public static class EngineerAnswers
             4 => "Red flag.",
             3 => "Yellow flag.",
             2 => "Blue flag.",
+            -1 => "I don't have the flags yet.",
             _ => "Track is clear.",
         },
     };

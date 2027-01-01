@@ -120,6 +120,10 @@ public class EngineerAnswersTests
         Assert.Equal("This is the last lap.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(lap: 29, totalLaps: 29))));
         Assert.Equal("No race distance in this session.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(isRace: false))));
         Assert.Equal("No race distance in this session.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(totalLaps: 0))));
+        Assert.Equal("The race is over.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(lap: 29, totalLaps: 29, finished: true))));
+        Assert.Equal("The race is over.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(lap: 12, totalLaps: 29, finished: true))));
+        Assert.Equal("The race is over.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(lap: 30, totalLaps: 29))));
+        Assert.Equal("No race distance in this session.", Ask(Topic.LapsLeft, Snap(Snapshots.Make(isRace: false, finished: true))));
     }
 
     [Fact]
@@ -182,6 +186,8 @@ public class EngineerAnswersTests
         Assert.Equal("Yellow flag.", Ask(Topic.Flags, Snapshots.Make(fiaFlag: 3)));
         Assert.Equal("Blue flag.", Ask(Topic.Flags, Snapshots.Make(fiaFlag: 2)));
         Assert.Equal("Track is clear.", Ask(Topic.Flags, Snapshots.Make(sc: 3, fiaFlag: 1)));
+        Assert.Equal("I don't have the flags yet.", Ask(Topic.Flags, Snapshots.Make(fiaFlag: -1)));
+        Assert.Equal("Safety car is out.", Ask(Topic.Flags, Snapshots.Make(sc: 1, fiaFlag: -1)));
     }
 
     [Fact]

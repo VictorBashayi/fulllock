@@ -112,4 +112,26 @@ public class QuestionDeskTests
         for (int i = 0; i < 1000; i++) desk.OnSnapshot(laps[i & 1]);
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public async Task DisposeWaitsForTheReplyInProgressAndAskNeverDoes()
+    {
+        using var sending = new ManualResetEventSlim();
+        using var gate = new ManualResetEventSlim();
+        int sent = 0;
+        var desk = new QuestionDesk(_ => { sending.Set(); gate.Wait(5000); Interlocked.Increment(ref sent); }, timeout: Never);
+        desk.Ask(Position());
+        var answering = Task.Run(() => desk.OnSnapshot(Snapshots.Make()));
+        Assert.True(sending.Wait(5000));
+
+        Assert.True(Task.Run(() => desk.Ask(Position(2))).Wait(1000));   // the control receive loop
+        var disposing = Task.Run(desk.Dispose);
+        Assert.False(disposing.Wait(200));
+        gate.Set();
+        await Task.WhenAll(answering, disposing);
+
+        desk.Ask(Position(3));
+        desk.OnSnapshot(Snapshots.Make());
+        Assert.Equal(1, sent);
+    }
 }
