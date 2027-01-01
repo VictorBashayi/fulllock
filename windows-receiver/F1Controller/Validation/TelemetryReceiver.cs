@@ -79,6 +79,10 @@ public sealed class TelemetryReceiver : IDisposable
     /// <summary>packetFormat of the last telemetry packet seen (e.g. 2021, 2024); 0 if none.</summary>
     public int PacketFormat { get; private set; }
 
+    /// <summary>When set, gets every F1 2021 datagram; it picks what to keep.</summary>
+    public RaceRecorder? Recorder { get; set; }
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+
     private readonly int _port;
     private UdpClient? _client;
 
@@ -112,6 +116,9 @@ public sealed class TelemetryReceiver : IDisposable
     private F1Packets2021.SessionInfo? _session;
     private sbyte _fiaFlag = -1;
     private Damage _damage;
+    private readonly CarTyre[] _carTyres = new CarTyre[22];
+    private readonly Field _field;
+    private byte? _ersPercent;  // null until a car status packet has arrived
     private readonly List<GameEvent> _pendingEvents = new();
 
     /// <summary>Fires after every 2021 Lap Data packet (not throttled).</summary>
@@ -129,6 +136,7 @@ public sealed class TelemetryReceiver : IDisposable
         _pbs = pbs;
         _laps = laps;
         _race.OnPlayerLapCompleted += OnLapCompleted;
+        _field = new Field { GapTo = other => _race.GapTo(_field!.Me, other) };
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -191,6 +199,12 @@ public sealed class TelemetryReceiver : IDisposable
             Console.WriteLine($"[Telemetry] Receiving F1 {format} telemetry format.");
         }
 
+        if (format == 2021)
+        {
+            Recorder?.Record(packetId, buffer, _clock.ElapsedMilliseconds);
+            _field.Keep(packetId, buffer, playerCarIndex);
+        }
+
         if (packetId == PacketIdCarTelemetry)
         {
             int offset = headerSize + playerCarIndex * CarTelemetryEntrySize;
@@ -244,7 +258,12 @@ public sealed class TelemetryReceiver : IDisposable
             _tyreCompound = car[26];
             _tyreAgeLaps = car[27];
             if (format == 2021)
+            {
                 _fiaFlag = F1Packets2021.FiaFlag(car);
+                for (int i = 0; i < _carTyres.Length && headerSize + (i + 1) * entrySize <= buffer.Length; i++)
+                    _carTyres[i] = new(buffer[headerSize + i * entrySize + 26], buffer[headerSize + i * entrySize + 27]);
+            }
+            _ersPercent = State.ErsPercent;
             OnStateChanged?.Invoke(State);
         }
         else if (packetId == PacketIdSession)
@@ -299,14 +318,19 @@ public sealed class TelemetryReceiver : IDisposable
             {
                 ulong sessionUid = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(6));
                 var session = _session;
+                var race = CurrentRaceState();
                 onSnapshot(new RaceSnapshot(
-                    sessionTime, sessionUid, CurrentRaceState(),
+                    sessionTime, sessionUid, race,
                     session is { SessionType: 10 or 11 },
                     session?.Weather ?? 0, session?.RainInMinutes,
-                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events));
+                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events, _ersPercent,
+                    session?.PitIdealLap ?? 0, session?.PitLatestLap ?? 0, session?.PitRejoin ?? 0,
+                    TyreOf(race.Timing.CarAheadIdx), TyreOf(race.Timing.CarBehindIdx), _field));
             }
         }
     }
+
+    private CarTyre TyreOf(int car) => car >= 0 && car < _carTyres.Length ? _carTyres[car] : default;
 
     private const byte CompoundFullWet = 8;          // visual compound
 

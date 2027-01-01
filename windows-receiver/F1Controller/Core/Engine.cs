@@ -92,11 +92,20 @@ public sealed class Engine : IDisposable
         _reader.OnReport += OnPadReport;
         _receiver.OnPacketReceived += OnPhonePacket;
 
+        WireRadio();
+
         if (_options.Validate || !_options.NoTelemetry)
         {
             _telemetry = new TelemetryReceiver(20777, _pbStore, _lapHistory);
             if (!_options.NoTelemetry) WireTelemetry(_telemetry);
+            if (_options.RecordRace && RaceRecorder.TryOpen(_paths) is { } recorder)
+            {
+                Track(recorder);
+                _telemetry.Recorder = recorder;
+            }
         }
+
+        if (_options.RecordWarning is { } warning) Console.WriteLine(warning);
 
         Track(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
         Track(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
@@ -224,19 +233,40 @@ public sealed class Engine : IDisposable
         _processWarning = null;
     }
 
-    private void WireTelemetry(TelemetryReceiver telemetry)
+    internal UdpReceiver Receiver => _receiver; // test seam
+
+    // Exists with telemetry off too: a radio question must still be answered ("no race data")
+    internal void WireRadio()
     {
-        var radio = new RadioSender(_receiver);
+        // One sender for everything: the phone drops repeated call IDs
+        var radio = _radio = new RadioSender(_receiver);
         // Every call (and any engineer error) also goes to a log file for reviewing the race
         var callLogWriter = new StreamWriter(_paths.LogFile("engineer_log", "txt"), append: false);
+        var callLog = _callLog = new CallLog(callLogWriter);
+        // Answers skip the dispatcher: the driver asked, so no spacing, cooldown or pit-lane filter
+        var desk = _desk = new QuestionDesk(call => { radio.Send(call); callLog.Write(call); }, callLog.WriteError);
+        Track(desk);            // before the log: disposed in this order, so no reply finds it closed
         Track(callLogWriter);
-        var callLog = new CallLog(callLogWriter);
+        _receiver.OnQuestion += desk.Ask;
+        // Off the receive thread: writing the file must never hold up the controls
+        _receiver.OnHeard += text => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try { callLog.WriteNote($"heard  {text}"); }
+            catch (Exception) { /* the log is closed at shutdown */ }
+        });
+    }
+
+    internal void WireTelemetry(TelemetryReceiver telemetry)
+    {
+        var radio = _radio!;
+        var callLog = _callLog!;
         var engineer = new EngineerService(new EngineerThresholds(),
             call => { radio.Send(call); callLog.Write(call); },
             callLog.WriteError,
             level: () => _receiver.EngineerLevel,
             log: callLog.WriteNote);
         telemetry.OnSnapshot += engineer.OnSnapshot;
+        telemetry.OnSnapshot += _desk!.OnSnapshot;
 
         // Called on the telemetry thread only, so one buffer each is enough
         var stateBuf = new byte[ControlPacket.GameStateSize];
@@ -264,15 +294,16 @@ public sealed class Engine : IDisposable
         }
         _lapHistory.Changed += id => _receiver.SendToPhone(ControlPacket.WriteLapList(_lapHistory.Get(id)));
         Track(new Timer(_ => { SendPbs(); SendLapLists(); }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
-        _radio = radio;
     }
 
     private RadioSender? _radio;
+    private CallLog? _callLog;
+    private QuestionDesk? _desk;
 
     /// <summary>Once the phone connects, sends one sample call of each priority, 5 s apart.</summary>
     private async Task RadioDemoAsync(CancellationToken ct)
     {
-        var radio = _radio ?? new RadioSender(_receiver);
+        var radio = _radio!;
         var calls = new[]
         {
             new RadioCall("demo-chatter", "Purple sector.", RadioPriority.Chatter, RadioCategory.Lap),

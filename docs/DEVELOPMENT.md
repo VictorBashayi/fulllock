@@ -99,10 +99,13 @@ Every packet on the control port (both directions) ends with a 12-byte trailer:
 | Discovery beacon (port 5556, broadcast) | 11 B: `[0xFFFFFFFB:u32]["FLRX"][controlPort:u16 LE][version:u8 = 0x02]` | 11 B, no trailer: an unauthenticated hint |
 | Control (phone→PC) | 18 B (above) | 30 B |
 | Ping (phone→PC, 10 Hz) | 25 B: `[0xFFFFFFFF:u32][seq:u32][timestamp_us:u64][level:u8][phoneNonce:8]` | 37 B |
+| Question (phone→PC, sent 3× 30 ms apart) | 8 B: `[0xFFFFFFFA:u32][id:u16][topic:u8][target:u8]` | 20 B, `ctx` and counter as for control |
 | Pong (PC→phone) | 24 B: `[first 16 ping bytes][pcSession:8]` | 36 B |
 
 The phone computes RTT from the echoed timestamp and learns `pcSession` from the first valid pong.
 `level` is the engineer verbosity; the PC applies it only from the active phone's pings.
+The PC takes a question only from the active phone, acts once per `id`, and never changes the active
+phone or its address because of one. Older PCs reject it by size.
 
 - Key: PBKDF2-HMAC-SHA256, 200,000 iterations, salt `"FullLock-pair-v1"`, over the normalized pair code (I/L→1, O→0, dashes and case ignored).
 - PC stores the code DPAPI-protected in `%APPDATA%\FullLock\pairing.json`. The phone stores the derived key wrapped by an AndroidKeyStore AES-GCM key.
@@ -216,4 +219,5 @@ dotnet run --project F1Controller -- --no-vigem | Out-Host   # piped: no window,
 
 - `installer/build.ps1` builds `installer/out/FullLock-Setup-<version>.exe` and the portable zip (needs Inno Setup 6; drivers are downloaded and SHA-256-checked from `installer/drivers.json`).
 - Android release signing reads `FULLLOCK_KEYSTORE`, `FULLLOCK_KEYSTORE_PASSWORD`, `FULLLOCK_KEY_ALIAS`, `FULLLOCK_KEY_PASSWORD` from the environment or `android/keystore.properties` (see `keystore.properties.example`). Without them `assembleRelease` produces an unsigned APK.
+- The first Android build downloads the radio button's speech model (41 MB) into `android/app/src/main/assets/model-en-us` and checks its SHA-256. Later builds reuse it.
 - The version lives in `VERSION` only. Pushing tag `v<VERSION>` runs `.github/workflows/release.yml`, which creates a **draft** GitHub release with the installer, zip, APK and `SHA256SUMS.txt`.

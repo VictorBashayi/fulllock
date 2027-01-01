@@ -69,6 +69,8 @@ public sealed class RaceTracker
 
     private readonly Car[] _cars = new Car[MaxCars];
     private float _lastSessionTime = -1;
+    // The last lap the player was in the pit lane on. Kept across a flashback: it replaces the cars.
+    private int _pittedLap = -1;
 
     // Overall (all cars) and player best sectors / lap, in ms; 0 = none yet
     private uint _bestS1All, _bestS2All, _bestS3All;
@@ -97,6 +99,7 @@ public sealed class RaceTracker
     {
         for (int i = 0; i < MaxCars; i++) _cars[i] = new Car();
         Array.Clear(_positions);
+        _pittedLap = -1;
         _bestS1All = _bestS2All = _bestS3All = 0;
         _myBestS1 = _myBestS2 = _myBestS3 = _myBestLap = 0;
         _curTrace = NewTrace();
@@ -185,6 +188,12 @@ public sealed class RaceTracker
                 car.Sector = sector;
             }
 
+            // Read the finishing lap's mark before this packet can move it to the new lap
+            bool pitted = isPlayer && _pittedLap == car.LapNum;
+            if (isPlayer && e[26] != 0) _pittedLap = lapNum;
+            // A flashback across the line: the newest lap is undone. car.LapNum can't tell, Rewind reset it.
+            if (isPlayer && lapNum < info.CurrentLap) info = info with { LastS1 = 0, LastS2 = 0, LastS3 = 0 };
+
             if (lapNum != car.LapNum)
             {
                 // Lap complete: lastLap is final now, S3 is what's left of it
@@ -196,8 +205,17 @@ public sealed class RaceTracker
                 }
                 if (isPlayer)
                 {
-                    if (lastLap > 0 && !car.LapInvalid && lapNum == car.LapNum + 1 && car.DriverStatus is 1 or 4
-                        && car.S1 > 0 && car.S2 > 0) // both sector times seen: the whole lap was driven
+                    // both sector times seen, and not an out- or in-lap: the whole lap was driven
+                    bool whole = lapNum == car.LapNum + 1 && car.DriverStatus is 1 or 4
+                        && car.S1 > 0 && car.S2 > 0 && lastLap > (uint)car.S1 + car.S2;
+                    bool comparable = whole && !pitted; // pit lane time isn't lost driving
+                    info = info with
+                    {
+                        LastS1 = comparable ? car.S1 : 0u,
+                        LastS2 = comparable ? car.S2 : 0u,
+                        LastS3 = comparable ? lastLap - car.S1 - car.S2 : 0u,
+                    };
+                    if (whole && !car.LapInvalid)
                         completedLap = (lastLap, car.S1, car.S2);
                     if (lastLap > 0 && !car.LapInvalid && (_myBestLap == 0 || lastLap < _myBestLap))
                     {
@@ -244,6 +262,9 @@ public sealed class RaceTracker
                     Finished = resultStatus >= 3, // 3 finished, 4 DNF, 5 DSQ, 6 not classified, 7 retired
                     PitStatus = e[26],
                     NumPitStops = e[27],
+                    PenaltySeconds = e[30],
+                    Warnings = e[31],
+                    PenaltiesToServe = (byte)Math.Min(255, e[32] + e[33]), // drive-throughs and stop-gos
                 };
             }
         }
@@ -258,6 +279,9 @@ public sealed class RaceTracker
             CarBehindIdx = behindIdx,
             CarAheadInPit = aheadIdx >= 0 && _pitStatus[aheadIdx] != 0,
             CarBehindInPit = behindIdx >= 0 && _pitStatus[behindIdx] != 0,
+            MyBestS1 = _myBestS1,
+            MyBestS2 = _myBestS2,
+            MyBestS3 = _myBestS3,
         };
         Info = info;
         if (completedLap is { } lap) OnPlayerLapCompleted?.Invoke(lap.Ms, lap.S1, lap.S2);
@@ -267,7 +291,15 @@ public sealed class RaceTracker
     {
         if (playerIdx < 0 || playerIdx >= MaxCars || position == 0) return null;
         int other = FindByPosition(ahead ? position - 1 : position + 1);
-        if (other < 0) return null;
+        return other < 0 ? null : GapBetween(playerIdx, other, ahead);
+    }
+
+    /// <summary>Gap in ms to any other car, either way; null when it's further than the history reaches.</summary>
+    public int? GapTo(int playerIdx, int other) => playerIdx < 0 || playerIdx >= MaxCars || other < 0 || other >= MaxCars ? null
+        : GapBetween(playerIdx, other, _positions[other] < _positions[playerIdx]);
+
+    private int? GapBetween(int playerIdx, int other, bool ahead)
+    {
 
         var me = _cars[playerIdx];
         var them = _cars[other];
@@ -319,7 +351,8 @@ public sealed class RaceTracker
 /// Player timing. Times in ms; 0 / null = not available yet. CarAheadIdx / CarBehindIdx are
 /// the car indexes one place up / down (-1 = none). Finished: the player has a result
 /// (finished, DNF, DSQ, not classified or retired). PitStatus: 0 none, 1 pitting, 2 in the
-/// pit area; CarAheadInPit / CarBehindInPit: that car's pit status isn't 0.
+/// pit area; CarAheadInPit / CarBehindInPit: that car's pit status isn't 0. LastS*: sectors of the
+/// newest lap if it was driven whole without the pit lane, else 0; MyBestS*: the player's best valid sectors.
 /// </summary>
 public readonly record struct RaceInfo(
     byte Position,
@@ -342,4 +375,13 @@ public readonly record struct RaceInfo(
     byte PitStatus = 0,
     byte NumPitStops = 0,
     bool CarAheadInPit = false,
-    bool CarBehindInPit = false);
+    bool CarBehindInPit = false,
+    uint LastS1 = 0,
+    uint LastS2 = 0,
+    uint LastS3 = 0,
+    uint MyBestS1 = 0,
+    uint MyBestS2 = 0,
+    uint MyBestS3 = 0,
+    byte PenaltySeconds = 0,
+    byte Warnings = 0,
+    byte PenaltiesToServe = 0);

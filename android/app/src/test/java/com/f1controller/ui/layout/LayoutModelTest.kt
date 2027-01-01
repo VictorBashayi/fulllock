@@ -19,7 +19,8 @@ class LayoutModelTest {
         val d = decode("ERS:0.1,0.2,0.3,0.25;NOPE:0,0,1,1;DRS:x,0,0,0")
         assertEquals(Box01(0.1f, 0.2f, 0.3f, 0.25f), d[Control.ERS])
         assertEquals(defaultLayout()[Control.DRS], d[Control.DRS])
-        assertEquals(Control.entries.toSet(), d.keys)
+        // RADIO is only there when saved or added by withRadio
+        assertEquals(Control.entries.toSet() - Control.RADIO, d.keys)
     }
 
     @Test
@@ -168,5 +169,77 @@ class LayoutModelTest {
         assertEquals(1f, nd.bottom, 1e-5f)
         assertEquals(d - Control.DPAD_UP - Control.DPAD_DOWN, l - Control.DPAD_UP - Control.DPAD_DOWN)
         assertEquals(d, withPartnerSize(d, Control.ERS))
+    }
+
+    @Test
+    fun oldSavedLayoutDecodesWithoutRadio() {
+        val old = defaultLayout() + (Control.CENTER to Box01(0.4f, 0.3f, 0.2f, 0.6f))
+        assertEquals(old, decode(encode(old)))
+        assertTrue(Control.RADIO !in decode(encode(old)))
+    }
+
+    @Test
+    fun withRadioSplitsTheCentreBox() {
+        val d = defaultLayout()
+        val r = withRadio(d)
+        val c = d.getValue(Control.CENTER)
+        val radio = r.getValue(Control.RADIO)
+        val rest = r.getValue(Control.CENTER)
+        assertEquals(c.x, radio.x, 1e-5f); assertEquals(c.y, radio.y, 1e-5f)
+        assertEquals(c.w, radio.w, 1e-5f); assertEquals(c.h * 0.18f, radio.h, 1e-5f)
+        assertEquals(radio.bottom + 0.01f, rest.y, 1e-5f); assertEquals(c.bottom, rest.bottom, 1e-5f)
+        assertEquals(c.x, rest.x, 1e-5f); assertEquals(c.w, rest.w, 1e-5f)
+        assertEquals(d - Control.CENTER, r - Control.CENTER - Control.RADIO)
+        for (a in listOf(1.6f, 1.9f, 2.28f, 2.6f)) assertTrue("aspect $a", overlapping(withRadio(defaultLayout(a)), a).isEmpty())
+    }
+
+    @Test
+    fun savedRadioBoxSurvivesAndIsLeftAlone() {
+        val l = defaultLayout() + (Control.RADIO to Box01(0.4f, 0.28f, 0.1f, 0.2f))
+        assertEquals(l, decode(encode(l)))
+        assertEquals(l, withRadio(l))
+        assertTrue(Control.RADIO !in decode("RADIO:0.9,0,0.5,0.2"))
+    }
+
+    @Test
+    fun radioCountsForOverlaps() {
+        val r = withRadio(defaultLayout())
+        val bad = overlapping(r + (Control.RADIO to r.getValue(Control.CENTER)))
+        assertEquals(setOf(Control.RADIO, Control.CENTER), bad)
+    }
+
+    @Test
+    fun resetAndSwapKeepRadioOnlyWhenItWasThere() {
+        val d = defaultLayout()
+        val moved = withRadio(d) + (Control.RADIO to Box01(0.4f, 0.4f, 0.1f, 0.1f))
+        assertEquals(withRadio(d), resetLayout(moved, DEFAULT_ASPECT, false))
+        assertEquals(swapPedals(withRadio(d)), resetLayout(moved, DEFAULT_ASPECT, true))
+        assertEquals(d, resetLayout(d, DEFAULT_ASPECT, false))
+        assertEquals(moved[Control.RADIO], swapPedals(moved)[Control.RADIO])
+    }
+
+    @Test
+    fun radioOffHidesTheBoxAndEditingKeepsIt() {
+        val saved = withRadio(defaultLayout())
+        val shown = shownLayout(saved, radio = false, aspect = DEFAULT_ASPECT)
+        assertEquals(saved - Control.RADIO, shown)
+        assertEquals(saved, savedAfterEdit(shown, saved, radio = false))
+        // With the box back, turning the radio on does not shrink the centre again
+        assertEquals(saved, shownLayout(savedAfterEdit(shown, saved, radio = false), radio = true, aspect = DEFAULT_ASPECT))
+    }
+
+    @Test
+    fun radioOnAddsTheBoxAndSavesWhatWasEdited() {
+        val saved = defaultLayout()
+        assertEquals(withRadio(saved), shownLayout(saved, radio = true, aspect = DEFAULT_ASPECT))
+        val edited = withRadio(saved)
+        assertEquals(edited, savedAfterEdit(edited, saved, radio = true))
+    }
+
+    @Test
+    fun aSavedRadioBoxThatNowCollidesIsCutAgain() {
+        val base = defaultLayout()
+        val saved = base + (Control.RADIO to base.getValue(Control.BRAKE))
+        assertEquals(withRadio(base), shownLayout(saved, radio = true, aspect = DEFAULT_ASPECT))
     }
 }

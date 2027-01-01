@@ -122,4 +122,16 @@ public class TelemetryReceiverTests
         Assert.Equal(78123u, last.TtDryMs);
         Assert.Equal(91234u, last.TtWetMs);
     }
+
+    [Fact]
+    public void SnapshotErsIsNullUntilACarStatusPacketArrives()
+    {
+        using var rx = new TelemetryReceiver();
+        var ers = new List<byte?>();
+        rx.OnSnapshot += s => ers.Add(s.ErsPercent);
+        rx.HandleSafely(LapPacket(1, 0, 10f));
+        rx.HandleSafely(StatusPacket(16));
+        rx.HandleSafely(LapPacket(1, 0, 11f));
+        Assert.Equal(new byte?[] { null, 0 }, ers);
+    }
 }

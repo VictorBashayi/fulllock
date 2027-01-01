@@ -118,9 +118,9 @@ fun PaletteSlider(value: Float, range: ClosedFloatingPointRange<Float>, onChange
 }
 
 @Composable
-fun PaletteSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun PaletteSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Switch(
-        checked = checked, onCheckedChange = onChange,
+        checked = checked, onCheckedChange = onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = Palette.BgEdge, checkedTrackColor = Palette.Cyan,
             uncheckedThumbColor = Palette.TextDim, uncheckedTrackColor = Palette.PanelBorder,

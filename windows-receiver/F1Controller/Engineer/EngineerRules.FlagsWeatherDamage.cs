@@ -6,7 +6,7 @@ public sealed partial class EngineerRules
 {
     private static readonly string[] DamageKeys =
         { "damage-front-wing", "damage-rear-wing", "damage-floor", "damage-diffuser", "damage-sidepod" };
-    private static readonly string[] DamageNames = { "Front wing", "Rear wing", "Floor", "Diffuser", "Sidepod" };
+    internal static readonly string[] DamageNames = { "Front wing", "Rear wing", "Floor", "Diffuser", "Sidepod" };
 
     // Damage % last announced (or repaired down to) per part, in DamageKeys order
     private readonly byte[] _damageBaseline = new byte[5];
@@ -56,7 +56,7 @@ public sealed partial class EngineerRules
         _ => $"Rain expected in {minutes} minutes.",
     };
 
-    private static byte[] DamageParts(Damage d) => new[] { d.FrontWing, d.RearWing, d.Floor, d.Diffuser, d.Sidepod };
+    internal static byte[] DamageParts(Damage d) => new[] { d.FrontWing, d.RearWing, d.Floor, d.Diffuser, d.Sidepod };
 
     // Safety car status: 0 none, 1 full, 2 virtual, 3 formation
     private static void SafetyCar(byte prev, byte cur, List<RadioCall> calls)

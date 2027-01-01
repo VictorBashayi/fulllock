@@ -1,3 +1,4 @@
+using F1Controller.Core;
 using F1Controller.UI;
 
 namespace F1Controller.Tests;
@@ -23,6 +24,24 @@ public class CommandLineTests
         Assert.Equal(Command.Run, c.Command);
         Assert.Equal(6000, c.Options.Port);
         Assert.True(c.Options.NoVigem);
+    }
+
+    [Fact]
+    public void RecordRace_OffUnlessAsked()
+    {
+        Assert.False(CommandLine.Parse([]).Options.RecordRace);
+        Assert.True(CommandLine.Parse(["--record-race"]).Options.RecordRace);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)] // --validate still runs telemetry
+    [InlineData(false, true, false, false)]
+    public void RecordWithoutTelemetry_Warns(bool record, bool noTelemetry, bool validate, bool warns)
+    {
+        var options = new EngineOptions(RecordRace: record, NoTelemetry: noTelemetry, Validate: validate);
+        Assert.Equal(warns, options.RecordWarning != null);
     }
 
     [Theory]

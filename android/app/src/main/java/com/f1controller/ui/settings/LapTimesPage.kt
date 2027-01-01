@@ -42,7 +42,9 @@ fun RowScope.LapTimesPage(transport: UdpTransport) {
     val race by transport.race.collectAsState()
     val order = lapTrackOrder(laps.keys, race?.trackId ?: -1)
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    val shown = picked?.takeIf { it in order } ?: order.firstOrNull()
+    // In the game's order, but the track you're on is the one shown first
+    val current = race?.trackId ?: -1
+    val shown = picked?.takeIf { it in order } ?: current.takeIf { it in order } ?: order.firstOrNull()
     val track = shown?.let { laps[it] }
 
     Column(
@@ -75,10 +77,12 @@ fun RowScope.LapTimesPage(transport: UdpTransport) {
         val best = list.first().ms
         val bestS1 = list.filter { it.s1 > 0 }.minOfOrNull { it.s1 }
         val bestS2 = list.filter { it.s1 > 0 && it.s2 > 0 }.minOfOrNull { it.s1 + it.s2 }
+        val bestS3 = list.map { s3Ms(it.ms, it.s1, it.s2) }.filter { it > 0 }.minOrNull()
         Column(Modifier.verticalScroll(rememberScrollState())) {
             list.forEachIndexed { i, lap ->
+                val s3 = s3Ms(lap.ms, lap.s1, lap.s2)
                 LapRow(i + 1, lap, best, lap.s1 > 0 && lap.s1 == bestS1,
-                    lap.s1 > 0 && lap.s2 > 0 && lap.s1 + lap.s2 == bestS2)
+                    lap.s1 > 0 && lap.s2 > 0 && lap.s1 + lap.s2 == bestS2, s3, s3 > 0 && s3 == bestS3)
                 if (i < list.lastIndex) HorizontalDivider(color = Palette.PanelBorder.copy(alpha = 0.5f), thickness = 1.dp)
             }
         }
@@ -104,10 +108,10 @@ private fun TrackItem(name: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 // Column widths shared by the header and the rows; LAP takes the rest.
-private val PosW = 22.dp
-private val GapW = 60.dp
-private val SplitW = 66.dp
-private val DateW = 58.dp
+private val PosW = 20.dp
+private val GapW = 54.dp
+private val SplitW = 58.dp
+private val DateW = 50.dp
 
 @Composable
 private fun HeaderRow() {
@@ -118,17 +122,18 @@ private fun HeaderRow() {
         Head("GAP", GapW)
         Head("S1", SplitW)
         Head("S2", SplitW)
+        Head("S3", SplitW)
         Head("DATE", DateW)
     }
 }
 
 @Composable
 private fun Head(text: String, width: Dp, align: TextAlign = TextAlign.End) =
-    Text(text, fontFamily = Condensed, fontSize = 12.sp, letterSpacing = 2.sp, color = Palette.TextDim,
+    Text(text, fontFamily = Condensed, fontSize = 11.sp, letterSpacing = 2.sp, color = Palette.TextDim,
         textAlign = align, modifier = Modifier.width(width))
 
 @Composable
-private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2: Boolean) {
+private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2: Boolean, s3: Long, bestS3: Boolean) {
     val first = pos == 1
     Row(
         Modifier
@@ -138,18 +143,19 @@ private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2:
         verticalAlignment = Alignment.CenterVertically
     ) {
         Cell("$pos", PosW, if (first) Purple else Palette.TextDim, TextAlign.Start)
-        Text(formatLap(lap.ms), fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1, softWrap = false,
+        Text(formatLap(lap.ms), fontFamily = FontFamily.Monospace, fontSize = 14.sp, maxLines = 1, softWrap = false,
             fontWeight = if (first) FontWeight.Bold else FontWeight.Normal,
             color = if (first) Purple else Palette.Text, modifier = Modifier.weight(1f))
         Cell(if (first) "—" else "+%.3f".format((lap.ms - best) / 1000.0), GapW,
             if (first) Palette.TextDim else Palette.Yellow)
         Cell(if (lap.s1 > 0) formatSplit(lap.s1.toLong()) else "—", SplitW, if (bestS1) Purple else Palette.Text)
         Cell(s2Split(lap.s1, lap.s2), SplitW, if (bestS2) Purple else Palette.Text)
+        Cell(if (s3 > 0) formatSplit(s3) else "—", SplitW, if (bestS3) Purple else Palette.Text)
         Cell(lap.date.format(ShortDate), DateW, Palette.TextDim)
     }
 }
 
 @Composable
 private fun Cell(text: String, width: Dp, color: Color, align: TextAlign = TextAlign.End) =
-    Text(text, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = color, maxLines = 1,
+    Text(text, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = color, maxLines = 1, softWrap = false,
         textAlign = align, modifier = Modifier.width(width))

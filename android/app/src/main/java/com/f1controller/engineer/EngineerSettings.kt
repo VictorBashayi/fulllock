@@ -16,6 +16,7 @@ class EngineerSettings {
     var level by mutableIntStateOf(2)   // Balanced
     var voice by mutableStateOf(true)
     var vibrate by mutableStateOf(true)
+    var radioButton by mutableStateOf(false)
 }
 
 /**
@@ -23,6 +24,13 @@ class EngineerSettings {
  * Off plays nothing, Quiet important and critical, Balanced info and up, Talkative all.
  */
 fun shouldPlay(level: Int, priority: Int): Boolean = level > 0 && priority >= 3 - level
+
+/** Radio category of an answer to a question the driver asked. */
+const val CATEGORY_REPLY = 8
+
+/** [shouldPlay], except that an answer the driver asked for always plays. */
+fun playsCall(category: Int, priority: Int, level: Int): Boolean =
+    category == CATEGORY_REPLY || shouldPlay(level, priority)
 
 /**
  * Whether a new call of [priority] should cut off the speech in progress ([inFlight] =

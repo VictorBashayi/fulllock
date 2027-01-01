@@ -58,8 +58,17 @@ fun shouldAutoOpenPairing(
     walkthroughShowing: Boolean,
 ): Boolean = status == com.f1controller.network.PairingStatus.NEEDS_PAIRING && !alreadyOpened && !walkthroughShowing
 
-/** Lap times rail: the current track first (even with no laps yet), then the rest by name. */
+/**
+ * F1 2021's calendar order (track ids), as the game lists its circuits: Bahrain first, Abu Dhabi last,
+ * then Shanghai. Tracks outside it (short layouts, Hockenheim, Hanoi) follow by id.
+ */
+private val GameOrder = listOf(3, 27, 28, 4, 5, 20, 6, 1, 17, 7, 9, 10, 26, 11, 18, 12, 13, 15, 19, 16, 0, 29, 14, 2)
+
+/** Lap times rail: tracks with laps, plus the current one even with no laps yet, in the game's order. */
 fun lapTrackOrder(tracks: Set<Int>, current: Int): List<Int> {
-    val rest = (tracks - current).sortedBy { TrackNames.short(it) }
-    return if (current >= 0) listOf(current) + rest else rest
+    val all = if (current >= 0) tracks + current else tracks
+    return all.sortedWith(compareBy({ GameOrder.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it }))
 }
+
+/** S3 on its own: what is left of the lap after S1 and S2; 0 if either sector is missing. */
+fun s3Ms(ms: Long, s1: Int, s2: Int): Long = if (s1 > 0 && s2 > 0) ms - s1 - s2 else 0L

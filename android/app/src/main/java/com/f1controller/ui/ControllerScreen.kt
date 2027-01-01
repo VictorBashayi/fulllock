@@ -99,6 +99,10 @@ fun ControllerScreen(
     pairingStatus: PairingStatus,
     onRepair: () -> Unit,
     layout: Layout = pedalSettings.layout,
+    /** Null = radio off: no RADIO button, even if the layout has a box for it. */
+    onRadioTap: (() -> Unit)? = null,
+    /** Read inside the button only, so listening redraws nothing else. */
+    radioListening: () -> Boolean = { false },
     modifier: Modifier = Modifier,
     /** Edit mode draws its touch layer here, in the same box (content width, height) as the controls. */
     overlay: (@Composable BoxScope.(Dp, Dp) -> Unit)? = null,
@@ -155,8 +159,10 @@ fun ControllerScreen(
             val w = maxWidth
             val h = maxHeight
             Control.entries.forEach { c ->
-                val b = layout.getValue(c)
-                Box(
+                val b = layout[c] ?: return@forEach
+                if (c == Control.RADIO && onRadioTap == null) return@forEach
+                // Keyed, so RADIO coming or going can't restart a held pedal's touch handler
+                key(c) { Box(
                     Modifier.offset(w * b.x, h * b.y).size(w * b.w, h * b.h),
                     contentAlignment = Alignment.Center
                 ) {
@@ -180,6 +186,7 @@ fun ControllerScreen(
                         Control.DRS -> DrsButton(game, buttonMask, onButton, fill)
                         Control.BACK -> PillButton("BACK", BTN_BACK, buttonMask, onButton, Palette.Text, fill)
                         Control.START -> PillButton("START", BTN_START, buttonMask, onButton, Palette.Cyan, fill)
+                        Control.RADIO -> onRadioTap?.let { RadioPill(radioListening, it, fill) }
                         Control.INFO -> race?.let { InfoStrip(it) }
                         Control.DPAD_UP -> DPadKey(BTN_DPAD_UP, Icons.Default.KeyboardArrowUp, buttonMask, onButton)
                         Control.DPAD_LEFT -> DPadKey(BTN_DPAD_LEFT, Icons.Default.KeyboardArrowLeft, buttonMask, onButton)
@@ -235,7 +242,8 @@ fun ControllerScreen(
                                 Crossfade(
                                     targetState = radioCall,
                                     label = "engineer",
-                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-10).dp)
+                                    modifier = Modifier.align(Alignment.TopCenter)
+                                        .offset(y = if (onRadioTap != null && Control.RADIO in layout) 0.dp else (-10).dp)
                                 ) { call ->
                                     if (call != null) EngineerBanner(call)
                                 }
@@ -257,7 +265,7 @@ fun ControllerScreen(
                             StatusPills(tState, lockAngleDeg(), onOpenSettings)
                         }
                     }
-                }
+                } }
             }
             overlay?.invoke(this, w, h)
         }
@@ -412,6 +420,30 @@ private fun PillButton(
     PanelButton(bit, mask, onButton, modifier, shape = RoundedCornerShape(24.dp)) { pressed ->
         Text(label, fontFamily = Condensed, fontSize = 16.sp, letterSpacing = 3.sp, maxLines = 1,
             color = if (pressed) Palette.Cyan else color)
+    }
+}
+
+/** Looks like BACK/START but is not a pad button: fires on touch down and never writes transport.buttons. */
+@Composable
+private fun RadioPill(isListening: () -> Boolean, onTap: () -> Unit, modifier: Modifier) {
+    val listening = isListening()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (listening) Palette.Cyan.copy(alpha = 0.22f) else Palette.Panel)
+            .border(if (listening) 2.dp else 1.dp, if (listening) Palette.Cyan else Palette.PanelBorder, shape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    currentOnTap()
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(Control.RADIO.label, fontFamily = Condensed, fontSize = 16.sp, letterSpacing = 3.sp, maxLines = 1,
+            color = if (listening) Palette.Cyan else Palette.Text)
     }
 }
 

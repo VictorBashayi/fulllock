@@ -28,6 +28,10 @@ import kotlin.concurrent.thread
  *
  * Pong packet (24 bytes): the first 16 bytes of the ping ‖ pcSession:8.
  *
+ * Question packet (8 bytes, one per [ask], sent 3×, see [writeQuestion]):
+ *   [0xFA 0xFF 0xFF 0xFF][id:u16][topic:u8][target:u8]
+ *   Repeats share an id and are dropped by the receiver.
+ *
  * Every datagram carries the PacketAuth trailer (spec §3); anything [PongVerifier]
  * rejects is dropped. Control packets go out only once a valid pong taught us pcSession.
  *
@@ -117,6 +121,11 @@ class UdpTransport {
     /** Top Time Trial laps per track from the receiver, keyed by track id (one packet per track). */
     private val _laps = MutableStateFlow<Map<Int, TrackLaps>>(emptyMap())
     val laps: StateFlow<Map<Int, TrackLaps>> = _laps
+
+    /** Laps saved on the phone; anything the PC has already sent this session wins. */
+    fun restoreLaps(saved: Map<Int, TrackLaps>) {
+        _laps.value = saved + _laps.value
+    }
     @Volatile private var lastRaceNs = 0L
 
     private val _radio = MutableSharedFlow<RadioCall>(extraBufferCapacity = 8)
@@ -267,6 +276,39 @@ class UdpTransport {
                 _connectedServer.value = null
             }
         }
+    }
+
+    // Random start so a restarted app doesn't reuse the id the PC saw last
+    private val questionId = AtomicInteger(SecureRandom().nextInt(0x10000))
+
+    /** Asks the engineer; false (nothing sent) until a valid pong has arrived. */
+    fun ask(topic: Int, target: Int): Boolean =
+        sendThrice(writeQuestion(questionId.getAndIncrement() and 0xFFFF, topic, target))
+
+    /** Sends what the radio button heard to the PC's log. */
+    fun logHeard(text: String) {
+        sendThrice(writeHeard(questionId.getAndIncrement() and 0xFFFF, text))
+    }
+
+    private fun sendThrice(payload: ByteArray): Boolean {
+        val s = session.get() ?: return false
+        val pcSession = s.verifier.pcSession ?: return false
+        // Own thread: the caller may be the UI thread, which can't send or wait out the gaps
+        thread(name = "udp-question", isDaemon = true) {
+            val size = payload.size + PacketAuth.TRAILER_SIZE
+            val packet = DatagramPacket(ByteArray(size), size)
+            // PacketAuth makes a thread's Mac on first use: do that here, not under sendLock where
+            // sendLoop would wait for it. Overwritten by the first send; takes no counter value.
+            s.auth.seal(PacketAuth.DIR_PHONE_TO_PC, pcSession + s.nonce, payload, payload.size, 0, packet.data)
+            repeat(3) {
+                if (!isCurrent(s)) return@thread
+                try {
+                    sealAndSend(s, pcSession + s.nonce, payload, payload.size, packet)
+                } catch (_: Exception) {}
+                Thread.sleep(30)
+            }
+        }
+        return true
     }
 
     /** Seal + send under one lock so datagrams leave in ctr order. Throws if the socket is closed. */

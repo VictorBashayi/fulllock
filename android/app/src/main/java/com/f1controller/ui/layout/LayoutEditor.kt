@@ -53,7 +53,8 @@ fun LayoutEditor(
     // Minimum sizes are thumb sizes on the real (full-size) driving screen
     val realW = cfg.screenWidthDp - PAD_X_DP
     val realH = cfg.screenHeightDp - PAD_Y_DP
-    val defaults = remember(contentAspect) { defaultLayout(contentAspect) }
+    // Has every control, RADIO too, for the size slider's 100%
+    val defaults = remember(contentAspect) { withRadio(defaultLayout(contentAspect)) }
 
     Column(Modifier.fillMaxSize().background(Palette.BgEdge)) {
         Row(
@@ -83,7 +84,7 @@ fun LayoutEditor(
                     color = Palette.Text, modifier = Modifier.widthIn(min = 44.dp))
             }
             OutlinePill("Reset") {
-                draft.value = defaultLayout(contentAspect).let { if (swapped) swapPedals(it) else it }
+                draft.value = resetLayout(draft.value, contentAspect, swapped)
                 selected.value = null
             }
             OutlinePill("Cancel", onCancel)
@@ -149,7 +150,7 @@ private fun BoxScope.EditLayer(
                     } ?: Edges()
                     val resizing = if (edges.any) selected.value else null
                     val target = resizing ?: topFirst.firstOrNull {
-                        layout.getValue(it).contains(down.position.x / sw, down.position.y / sh)
+                        layout[it]?.contains(down.position.x / sw, down.position.y / sh) == true
                     }
                     selected.value = target
                     val start = target?.let { layout.getValue(it) }

@@ -5,7 +5,7 @@ using F1Controller.Transport;
 
 namespace F1Controller.Security;
 
-public enum AcceptResult { Rejected, Ping, Control, ControlNewPhone }
+public enum AcceptResult { Rejected, Ping, Control, ControlNewPhone, Question, Heard }
 
 /// <summary>Gatekeeper for the paired control port: decides which datagrams are authentic,
 /// which phone is active, and seals everything the PC sends (spec §3.3).</summary>
@@ -14,6 +14,8 @@ public sealed class Session
     public const int NonceSize = 8, PingPayloadSize = 25, PongPayloadSize = 24;
     const int PingDatagramSize = PingPayloadSize + PacketAuth.TrailerSize;
     const int ControlDatagramSize = ControlPacket.Size + PacketAuth.TrailerSize;
+    const int QuestionDatagramSize = ControlPacket.QuestionSize + PacketAuth.TrailerSize;
+    const int HeardDatagramSize = ControlPacket.HeardSize + PacketAuth.TrailerSize;
     const int MaxPending = 4;
     const int PingNonceOffset = 17, PingEchoSize = 16;
 
@@ -62,7 +64,9 @@ public sealed class Session
         {
             result = datagram.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(datagram) == ControlPacket.PingMarker
                 ? AcceptPing(datagram, out payloadLength)
-                : AcceptControl(datagram, from, out payloadLength);
+                : datagram.Length is QuestionDatagramSize or HeardDatagramSize
+                    ? AcceptQuestion(datagram, out payloadLength)
+                    : AcceptControl(datagram, from, out payloadLength);
             if (result == AcceptResult.Rejected) _rejected++;
             else if (result == AcceptResult.ControlNewPhone && !_hasPaired) raisePaired = _hasPaired = true;
         }
@@ -111,6 +115,25 @@ public sealed class Session
             return AcceptResult.ControlNewPhone;
         }
         return AcceptResult.Rejected;
+    }
+
+    // Only the active phone may ask, and asking never changes who is active or where it is.
+    AcceptResult AcceptQuestion(ReadOnlySpan<byte> d, out int n)
+    {
+        n = 0;
+        if (_active is not { } nonce) return AcceptResult.Rejected;
+        Span<byte> ctx = stackalloc byte[PacketAuth.ContextSize];
+        Ctx(nonce, ctx);
+        if (!PacketAuth.TryOpen(_key, PacketAuth.DirPhoneToPc, ctx, d, out int len, out uint ctr)
+            || ctr <= _lastCtr.GetValueOrDefault(nonce))
+            return AcceptResult.Rejected;
+        var result = ControlPacket.ParseQuestion(d[..len]) != null ? AcceptResult.Question
+            : ControlPacket.ParseHeard(d[..len]) != null ? AcceptResult.Heard
+            : AcceptResult.Rejected;
+        if (result == AcceptResult.Rejected) return result;
+        _lastCtr[nonce] = ctr;
+        n = len;
+        return result;
     }
 
     /// <summary>True if this accepted ping payload comes from the active phone's nonce (pings replayed

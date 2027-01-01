@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using F1Controller.Engineer;
 using F1Controller.Security;
 
 namespace F1Controller.Transport;
@@ -12,7 +13,7 @@ namespace F1Controller.Transport;
 /// <summary>
 /// High-performance UDP receiver for phone controller packets.
 /// Every datagram must pass <see cref="Session.Accept"/> (sealed control = 18 B payload,
-/// ping = 25 B payload); pongs and telemetry to the phone are sealed too.
+/// ping = 25 B payload, question = 8 B payload); pongs and telemetry to the phone are sealed too.
 /// </summary>
 public sealed class UdpReceiver : IDisposable
 {
@@ -71,6 +72,13 @@ public sealed class UdpReceiver : IDisposable
 
     // Fires for each valid control packet
     public event Action<ControlPacket, long>? OnPacketReceived; // packet + Stopwatch.GetTimestamp()
+
+    /// <summary>Fires once per question, on the receive thread: a subscriber only stores it.</summary>
+    public event Action<Question>? OnQuestion;
+    /// <summary>What the phone heard, once per radio question, on the receive thread: a subscriber must not block.</summary>
+    public event Action<string>? OnHeard;
+    private ushort? _lastHeardId;
+    private ushort? _lastQuestionId; // the phone sends each question 3 times
 
     // PPS counter
     private int _ppsCounter;
@@ -144,12 +152,36 @@ public sealed class UdpReceiver : IDisposable
                     continue;
                 }
 
+                if (accepted == AcceptResult.Heard)
+                {
+                    var heard = ControlPacket.ParseHeard(payload)!.Value; // Session checked it
+                    if (heard.Id == _lastHeardId) continue;
+                    _lastHeardId = heard.Id;
+                    try { OnHeard?.Invoke(heard.Text); }
+                    catch (Exception ex) { Console.WriteLine($"[Transport] Heard handler failed: {ex.Message}"); }
+                    continue;
+                }
+
+                if (accepted == AcceptResult.Question)
+                {
+                    var question = ControlPacket.ParseQuestion(payload)!.Value; // Session checked it
+                    if (question.Id == _lastQuestionId) continue;
+                    _lastQuestionId = question.Id;
+                    try { OnQuestion?.Invoke(question); }
+                    catch (Exception ex) { Console.WriteLine($"[Transport] Question handler failed: {ex.Message}"); }
+                    continue;
+                }
+
                 var packet = ControlPacket.Parse(payload);
 
                 // The session already rejects stale/replayed datagrams, so sequence
                 // numbers only move forward within one phone; a new phone starts fresh.
                 if (accepted == AcceptResult.ControlNewPhone)
+                {
                     _lastSeq = null;
+                    _lastQuestionId = null;
+                    _lastHeardId = null;
+                }
                 if (_lastSeq is uint last)
                 {
                     int delta = unchecked((int)(packet.Sequence - last));

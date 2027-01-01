@@ -11,6 +11,17 @@ ZXing Android Embedded (zxing-android-embedded)
   Copyright (C) 2012-2018 ZXing authors, Journey Mobile
   https://github.com/journeyapps/zxing-android-embedded
 
+Vosk speech recognition (vosk-android)
+  Alpha Cephei Inc
+  https://github.com/alphacep/vosk-api
+
+Vosk US English speech model (vosk-model-small-en-us-0.15)
+  Copyright 2020 Alpha Cephei Inc
+  https://alphacephei.com/vosk/models
+
+Java Native Access (JNA), used here under its Apache License option
+  https://github.com/java-native-access/jna
+
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use
 these components except in compliance with the License. You may obtain a copy
 of the License at

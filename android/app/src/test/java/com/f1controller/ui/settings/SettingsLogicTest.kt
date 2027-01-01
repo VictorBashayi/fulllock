@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsLogicTest {
+
+    @Test
+    fun s3IsWhatIsLeftOfTheLap() {
+        assertEquals(22000L, s3Ms(76000, 27000, 27000))
+        assertEquals(0L, s3Ms(76000, 0, 27000))
+        assertEquals(0L, s3Ms(76000, 27000, 0))
+    }
+
     @Test
     fun startPageUnpairedIsConnection() {
         assertEquals(SettingsPage.CONNECTION, startPage(false, SettingsPage.ENGINEER))
@@ -80,15 +88,16 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun currentTrackFirstEvenWithoutLaps() {
-        // 3 Sakhir is the current track with no laps; 0 Melbourne and 5 Monaco follow by name
-        assertEquals(listOf(3, 0, 5), lapTrackOrder(setOf(5, 0), 3))
-        assertEquals(listOf(5, 0), lapTrackOrder(setOf(5, 0), 5))
+    fun gameOrderWithCurrentTrackEvenWithoutLaps() {
+        // F1 2021 order: 3 Sakhir, 27 Imola, 5 Monaco, ..., 0 Melbourne, 14 Abu Dhabi, 2 Shanghai
+        assertEquals(listOf(3, 5, 0), lapTrackOrder(setOf(5, 0), 3))
+        assertEquals(listOf(27, 5, 0, 14, 2), lapTrackOrder(setOf(2, 14, 0, 5, 27), -1))
     }
 
     @Test
-    fun restSortedByName() {
-        assertEquals(listOf(0, 5, 10), lapTrackOrder(setOf(10, 0, 5), -1))
+    fun tracksOutsideTheCalendarGoLast() {
+        // 22 Silverstone Short and 8 Hockenheim aren't in the F1 2021 calendar
+        assertEquals(listOf(7, 8, 22), lapTrackOrder(setOf(22, 8, 7), -1))
     }
 
     @Test
