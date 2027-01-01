@@ -47,7 +47,6 @@ public class RaceRecorderTests
     [InlineData(2, 200)]
     [InlineData(7, 200)]
     [InlineData(10, 200)]
-    [InlineData(11, 100)]
     public void FrequentIds_Throttled(byte id, long interval) =>
         Assert.Equal(new uint[] { 0, (uint)interval },
             Recorded((id, 0), (id, interval / 2), (id, interval)).Select(e => e.Ms));
@@ -57,6 +56,10 @@ public class RaceRecorderTests
     [InlineData(3)]
     [InlineData(4)]
     public void OtherIds_AlwaysKept(byte id) => Assert.Equal(2, Recorded((id, 0), (id, 1)).Count);
+
+    // One car per packet, cycling through the cars: any limit would lose cars
+    [Fact]
+    public void CarPackets_AlwaysKept() => Assert.Equal(2, Recorded((11, 0), (11, 50)).Count);
 
     [Theory]
     [InlineData(1)]  // cut inside the body
@@ -91,6 +94,21 @@ public class RaceRecorderTests
         rec.Record(1, Datagram(1), 1);
 
         Assert.Equal(1, disk.Writes);
+    }
+
+    private sealed class BrokenOnFlush : MemoryStream
+    {
+        public override void Flush() => throw new IOException("disk gone");
+        protected override void Dispose(bool disposing) => throw new IOException("disk gone");
+    }
+
+    [Fact]
+    public void FlushAndDisposeFailures_DoNotThrow()
+    {
+        var rec = new RaceRecorder(new BrokenOnFlush());
+
+        rec.Record(1, Datagram(1), 5000); // late enough to flush
+        rec.Dispose();
     }
 
     [Fact]

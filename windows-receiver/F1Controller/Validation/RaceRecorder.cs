@@ -36,9 +36,8 @@ public sealed class RaceRecorder : IDisposable
         int interval;
         switch (packetId)
         {
-            case 1 or 3 or 4: interval = 0; break;
+            case 1 or 3 or 4 or 11: interval = 0; break; // 11 carries one car per packet
             case 2 or 7 or 10: interval = 200; break;
-            case 11: interval = 100; break;
             default: return;
         }
 

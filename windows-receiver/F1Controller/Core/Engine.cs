@@ -103,6 +103,8 @@ public sealed class Engine : IDisposable
             }
         }
 
+        if (_options.RecordWarning is { } warning) Console.WriteLine(warning);
+
         Track(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
         Track(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
 
