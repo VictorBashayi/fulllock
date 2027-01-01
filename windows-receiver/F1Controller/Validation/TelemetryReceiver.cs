@@ -116,6 +116,7 @@ public sealed class TelemetryReceiver : IDisposable
     private F1Packets2021.SessionInfo? _session;
     private sbyte _fiaFlag = -1;
     private Damage _damage;
+    private byte? _ersPercent;  // null until a car status packet has arrived
     private readonly List<GameEvent> _pendingEvents = new();
 
     /// <summary>Fires after every 2021 Lap Data packet (not throttled).</summary>
@@ -252,6 +253,7 @@ public sealed class TelemetryReceiver : IDisposable
             _tyreAgeLaps = car[27];
             if (format == 2021)
                 _fiaFlag = F1Packets2021.FiaFlag(car);
+            _ersPercent = State.ErsPercent;
             OnStateChanged?.Invoke(State);
         }
         else if (packetId == PacketIdSession)
@@ -310,7 +312,7 @@ public sealed class TelemetryReceiver : IDisposable
                     sessionTime, sessionUid, CurrentRaceState(),
                     session is { SessionType: 10 or 11 },
                     session?.Weather ?? 0, session?.RainInMinutes,
-                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events));
+                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events, _ersPercent));
             }
         }
     }

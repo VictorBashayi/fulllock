@@ -196,8 +196,16 @@ public sealed class RaceTracker
                 }
                 if (isPlayer)
                 {
-                    if (lastLap > 0 && !car.LapInvalid && lapNum == car.LapNum + 1 && car.DriverStatus is 1 or 4
-                        && car.S1 > 0 && car.S2 > 0) // both sector times seen: the whole lap was driven
+                    // both sector times seen, and not an out- or in-lap: the whole lap was driven
+                    bool whole = lapNum == car.LapNum + 1 && car.DriverStatus is 1 or 4
+                        && car.S1 > 0 && car.S2 > 0 && lastLap > (uint)car.S1 + car.S2;
+                    info = info with
+                    {
+                        LastS1 = whole ? car.S1 : 0u,
+                        LastS2 = whole ? car.S2 : 0u,
+                        LastS3 = whole ? lastLap - car.S1 - car.S2 : 0u,
+                    };
+                    if (whole && !car.LapInvalid)
                         completedLap = (lastLap, car.S1, car.S2);
                     if (lastLap > 0 && !car.LapInvalid && (_myBestLap == 0 || lastLap < _myBestLap))
                     {
@@ -258,6 +266,9 @@ public sealed class RaceTracker
             CarBehindIdx = behindIdx,
             CarAheadInPit = aheadIdx >= 0 && _pitStatus[aheadIdx] != 0,
             CarBehindInPit = behindIdx >= 0 && _pitStatus[behindIdx] != 0,
+            MyBestS1 = _myBestS1,
+            MyBestS2 = _myBestS2,
+            MyBestS3 = _myBestS3,
         };
         Info = info;
         if (completedLap is { } lap) OnPlayerLapCompleted?.Invoke(lap.Ms, lap.S1, lap.S2);
@@ -319,7 +330,8 @@ public sealed class RaceTracker
 /// Player timing. Times in ms; 0 / null = not available yet. CarAheadIdx / CarBehindIdx are
 /// the car indexes one place up / down (-1 = none). Finished: the player has a result
 /// (finished, DNF, DSQ, not classified or retired). PitStatus: 0 none, 1 pitting, 2 in the
-/// pit area; CarAheadInPit / CarBehindInPit: that car's pit status isn't 0.
+/// pit area; CarAheadInPit / CarBehindInPit: that car's pit status isn't 0. LastS*: sectors of the
+/// newest lap if it was driven whole, else 0; MyBestS*: the player's best valid sectors.
 /// </summary>
 public readonly record struct RaceInfo(
     byte Position,
@@ -342,4 +354,10 @@ public readonly record struct RaceInfo(
     byte PitStatus = 0,
     byte NumPitStops = 0,
     bool CarAheadInPit = false,
-    bool CarBehindInPit = false);
+    bool CarBehindInPit = false,
+    uint LastS1 = 0,
+    uint LastS2 = 0,
+    uint LastS3 = 0,
+    uint MyBestS1 = 0,
+    uint MyBestS2 = 0,
+    uint MyBestS3 = 0);
