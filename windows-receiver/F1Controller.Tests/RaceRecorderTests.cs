@@ -94,6 +94,14 @@ public class RaceRecorderTests
     }
 
     [Fact]
+    public void TryOpen_ImpossiblePath_ReturnsNull()
+    {
+        var file = Path.GetTempFileName(); // a file where the logs folder's parent should be
+        try { Assert.Null(RaceRecorder.TryOpen(new AppPaths(file, file, file))); }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void Receiver_Records_2021_Only()
     {
         var stream = new MemoryStream();

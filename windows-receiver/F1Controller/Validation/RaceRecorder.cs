@@ -19,6 +19,17 @@ public sealed class RaceRecorder : IDisposable
 
     public RaceRecorder(Stream output) => _output = output;
 
+    /// <summary>A recorder on a new log file, or null: recording is optional and must never stop the controls.</summary>
+    public static RaceRecorder? TryOpen(AppPaths paths)
+    {
+        try { return new RaceRecorder(File.Create(paths.LogFile("race", "bin"))); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Recorder] Recording off: {ex.Message}");
+            return null;
+        }
+    }
+
     public void Record(byte packetId, ReadOnlySpan<byte> datagram, long elapsedMs)
     {
         // Wanted ids and their minimum spacing; the game sends the frequent ones far more often than needed

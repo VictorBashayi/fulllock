@@ -96,9 +96,8 @@ public sealed class Engine : IDisposable
         {
             _telemetry = new TelemetryReceiver(20777, _pbStore, _lapHistory);
             if (!_options.NoTelemetry) WireTelemetry(_telemetry);
-            if (_options.RecordRace)
+            if (_options.RecordRace && RaceRecorder.TryOpen(_paths) is { } recorder)
             {
-                var recorder = new RaceRecorder(File.Create(_paths.LogFile("race", "bin")));
                 Track(recorder);
                 _telemetry.Recorder = recorder;
             }
