@@ -57,10 +57,92 @@ public class EngineerAnswersTests
         Assert.Equal("The car behind is closing, 0.3 a lap.", Ask(Topic.Catching, s, Target.Behind, Trend(2000, 1700)));
         Assert.Equal("You're pulling away from the car behind, 0.3 a lap.", Ask(Topic.Catching, s, Target.Behind, Trend(1700, 2000)));
         Assert.Equal("The gap is steady.", Ask(Topic.Catching, s, Target.Ahead, Trend(2000, 1960)));
-        Assert.Equal("Ask me again in a lap.", Ask(Topic.Catching, s, Target.Ahead));
+        Assert.Equal("Too early to say, ask me in 15 seconds.", Ask(Topic.Catching, s, Target.Ahead));
         Assert.Equal("You're leading, nobody ahead.", Ask(Topic.Catching, Snap(Snapshots.Make(position: 1)), Target.Ahead));
         Assert.Equal("Nobody behind you.", Ask(Topic.Catching, Snap(Snapshots.Make(position: 20, carBehind: -1)), Target.Behind));
         Assert.Equal("The car ahead is in the pits.", Ask(Topic.Catching, Snap(Snapshots.Make(position: 6, aheadInPit: true)), Target.Ahead));
+    }
+
+    [Fact]
+    public void CatchingBeforeTwoLapStartsUsesTheTimeBehindThisCar()
+    {
+        var s = Snap(Snapshots.Make(position: 6));
+        GapTrend After(float seconds, int from, int to)
+        {
+            var trend = new GapTrend();
+            trend.Update(Snapshots.Make(t: 90, position: 6, gapAhead: 9000, gapBehind: 9000, carAhead: 3, carBehind: 4));
+            trend.Update(Snapshots.Make(t: 100, position: 6, gapAhead: from, gapBehind: from));
+            trend.Update(Snapshots.Make(t: 100 + seconds, position: 6, gapAhead: to, gapBehind: to));
+            return trend;
+        }
+        Assert.Equal("You've gained 0.3 on the car ahead in the last 40 seconds.", Ask(Topic.Catching, s, Target.Ahead, After(40, 2000, 1700)));
+        Assert.Equal("You've lost 0.3 to the car ahead in the last 40 seconds.", Ask(Topic.Catching, s, Target.Ahead, After(40, 1700, 2000)));
+        Assert.Equal("The car behind has gained 0.3 in the last 40 seconds.", Ask(Topic.Catching, s, Target.Behind, After(40, 2000, 1700)));
+        Assert.Equal("You've pulled 0.3 on the car behind in the last 40 seconds.", Ask(Topic.Catching, s, Target.Behind, After(40, 1700, 2000)));
+        Assert.Equal("The gap is steady.", Ask(Topic.Catching, s, Target.Ahead, After(40, 2000, 2000)));
+        Assert.Equal("Too early to say, ask me in 15 seconds.", Ask(Topic.Catching, s, Target.Ahead, After(14, 2000, 1700)));
+        var lost = After(40, 2000, 1700);
+        lost.Update(Snapshots.Make(t: 141, position: 6));  // the gap dropped out
+        Assert.Null(lost.Recent(Target.Ahead));
+    }
+
+    [Fact]
+    public void PitWindow()
+    {
+        RaceSnapshot At(byte lap, byte ideal = 18, byte latest = 23) =>
+            Snapshots.Make(lap: lap) with { PitIdealLap = ideal, PitLatestLap = latest };
+        Assert.Equal("Not this lap. Box on lap 18, latest is lap 23.", Ask(Topic.PitWindow, At(12)));
+        Assert.Equal("Not this lap. Box next lap, latest is lap 23.", Ask(Topic.PitWindow, At(17)));
+        Assert.Equal("Yes, box this lap, latest is lap 23.", Ask(Topic.PitWindow, At(18)));
+        Assert.Equal("Yes, box this lap.", Ask(Topic.PitWindow, At(18, latest: 18)));
+        Assert.Equal("The window's open, box any lap up to 23.", Ask(Topic.PitWindow, At(20)));
+        Assert.Equal("Box this lap, it's the end of the window.", Ask(Topic.PitWindow, At(23)));
+        Assert.Equal("Box this lap, it's the end of the window.", Ask(Topic.PitWindow, At(25)));
+        Assert.Equal("No more stops planned.", Ask(Topic.PitWindow, At(25, 0, 0)));
+        Assert.Equal("You're in the pits.", Ask(Topic.PitWindow, Snapshots.Make(pitStatus: 1)));
+        Assert.Equal("The race is over.", Ask(Topic.PitWindow, Snapshots.Make(finished: true)));
+        Assert.Equal("No pit stops to plan in this session.", Ask(Topic.PitWindow, Snapshots.Make(isRace: false)));
+    }
+
+    [Fact]
+    public void PitRejoin()
+    {
+        RaceSnapshot At(byte position, byte rejoin, byte sc = 0) => Snapshots.Make(position: position, sc: sc) with { PitRejoin = rejoin };
+        Assert.Equal("Box now and you're out around P6, losing about 5 places.", Ask(Topic.PitRejoin, At(1, 6)));
+        Assert.Equal("Box now and you're out around P6, losing about 1 place.", Ask(Topic.PitRejoin, At(5, 6)));
+        Assert.Equal("Box now and you're out around P6.", Ask(Topic.PitRejoin, At(6, 6)));
+        Assert.EndsWith(" Could be better under the safety car.", Ask(Topic.PitRejoin, At(1, 6, sc: 1)));
+        Assert.Equal("I don't have that yet.", Ask(Topic.PitRejoin, At(1, 0)));
+        Assert.Equal("You're in the pits.", Ask(Topic.PitRejoin, Snapshots.Make(pitStatus: 2)));
+    }
+
+    [Fact]
+    public void OtherCarsTyres()
+    {
+        var s = Snapshots.Make(position: 6) with { TyreAhead = new CarTyre(17, 8), TyreBehind = new CarTyre(18, 1) };
+        Assert.Equal("The car ahead is on mediums, 8 laps old.", Ask(Topic.CarTyres, s, Target.Ahead));
+        Assert.Equal("The car behind is on hards, 1 lap old.", Ask(Topic.CarTyres, s, Target.Behind));
+        Assert.Equal("I don't have their tyres.", Ask(Topic.CarTyres, Snapshots.Make(position: 6), Target.Ahead));
+        Assert.Equal("You're leading, nobody ahead.", Ask(Topic.CarTyres, Snapshots.Make(carAhead: -1), Target.Ahead));
+    }
+
+    [Fact]
+    public void PenaltiesAndWarnings()
+    {
+        string With(byte seconds, byte warnings, byte serve = 0) => Ask(Topic.Penalties,
+            Snap(timing: t => t with { PenaltySeconds = seconds, Warnings = warnings, PenaltiesToServe = serve }));
+        Assert.Equal("No penalties, no warnings.", With(0, 0));
+        Assert.Equal("No penalties, 1 warning.", With(0, 1));
+        Assert.Equal("5 seconds of penalties, 3 warnings.", With(5, 3));
+        Assert.Equal("You have a penalty to serve in the pits. No time penalties, 2 warnings.", With(0, 2, 1));
+    }
+
+    [Fact]
+    public void OneWheel()
+    {
+        var s = Snap(Snapshots.Make(wear: new byte[] { 41, 30, 20, 10 }, temps: new byte[] { 98, 96, 101, 99 }));
+        Assert.Equal("Rear right is 99 degrees.", Ask(Topic.TyreTemps, s, Target.RearRight));
+        Assert.Equal("Front left is 41 percent worn, 98 degrees.", Ask(Topic.Tyres, s, Target.FrontLeft));
     }
 
     [Fact]
@@ -234,10 +316,15 @@ public class EngineerAnswersTests
         var s = Snapshots.Make(position: 22, lap: 254, totalLaps: 255, gapAhead: int.MaxValue, gapBehind: int.MaxValue,
             lastLapMs: uint.MaxValue, bestLapMs: uint.MaxValue, fuel: float.MinValue, rainIn: int.MaxValue,
             wear: new byte[] { 100, 100, 100, 100 }, temps: new byte[] { 255, 255, 255, 255 },
-            damage: new Damage(100, 100, 100, 100, 100));
+            damage: new Damage(100, 100, 100, 100, 100)) with
+        {
+            PitIdealLap = 255, PitLatestLap = 255, PitRejoin = 255, SafetyCar = 2,
+            TyreAhead = new(17, 255), TyreBehind = new(17, 255),
+        };
         s = Snap(s, age: 255, timing: t => t with
         {
             LastS1 = uint.MaxValue, LastS2 = uint.MaxValue, LastS3 = uint.MaxValue, MyBestS1 = 1, MyBestS2 = 1, MyBestS3 = 1,
+            PenaltySeconds = 255, Warnings = 255, PenaltiesToServe = 255,
         }) with { ErsPercent = 100 };
         foreach (var topic in Enum.GetValues<Topic>())
         foreach (var target in Enum.GetValues<Target>())

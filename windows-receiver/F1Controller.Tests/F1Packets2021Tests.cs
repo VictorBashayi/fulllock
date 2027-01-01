@@ -22,6 +22,16 @@ public class F1Packets2021Tests
     }
 
     [Fact]
+    public void SessionReadsThePitWindow()
+    {
+        var body = new byte[601];
+        body[589] = 18; body[590] = 23; body[591] = 6;
+        var s = F1Packets2021.ParseSession(body)!.Value;
+        Assert.Equal((18, 23, 6), (s.PitIdealLap, s.PitLatestLap, s.PitRejoin));
+        Assert.Equal(0, F1Packets2021.ParseSession(body.AsSpan(0, 591))!.Value.PitIdealLap);
+    }
+
+    [Fact]
     public void SessionRainInMinutesIsEarliestRainySample()
     {
         var body = new byte[632];

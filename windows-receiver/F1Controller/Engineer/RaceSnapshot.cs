@@ -6,6 +6,9 @@ namespace F1Controller.Engineer;
 /// <summary>Worst-case car damage percentages. FrontWing = max of the FL/FR wings.</summary>
 public readonly record struct Damage(byte FrontWing, byte RearWing, byte Floor, byte Diffuser, byte Sidepod);
 
+/// <summary>Another car's tyres: visual compound (0 = not known) and age.</summary>
+public readonly record struct CarTyre(byte Compound, byte AgeLaps);
+
 public enum GameEventKind { DrsEnabled, Penalty }
 
 public readonly record struct GameEvent(GameEventKind Kind, byte PenaltyType = 0, byte Seconds = 0);
@@ -22,4 +25,9 @@ public sealed record RaceSnapshot(
     sbyte FiaFlag,
     Damage Damage,
     IReadOnlyList<GameEvent> Events,
-    byte? ErsPercent = null);
+    byte? ErsPercent = null,
+    byte PitIdealLap = 0,   // the game's pit window, 0 = no stop planned
+    byte PitLatestLap = 0,
+    byte PitRejoin = 0,     // predicted position after a stop now, 0 = none
+    CarTyre TyreAhead = default,
+    CarTyre TyreBehind = default);

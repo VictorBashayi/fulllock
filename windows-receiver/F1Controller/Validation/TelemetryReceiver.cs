@@ -116,6 +116,7 @@ public sealed class TelemetryReceiver : IDisposable
     private F1Packets2021.SessionInfo? _session;
     private sbyte _fiaFlag = -1;
     private Damage _damage;
+    private readonly CarTyre[] _carTyres = new CarTyre[22];
     private byte? _ersPercent;  // null until a car status packet has arrived
     private readonly List<GameEvent> _pendingEvents = new();
 
@@ -252,7 +253,11 @@ public sealed class TelemetryReceiver : IDisposable
             _tyreCompound = car[26];
             _tyreAgeLaps = car[27];
             if (format == 2021)
+            {
                 _fiaFlag = F1Packets2021.FiaFlag(car);
+                for (int i = 0; i < _carTyres.Length && headerSize + (i + 1) * entrySize <= buffer.Length; i++)
+                    _carTyres[i] = new(buffer[headerSize + i * entrySize + 26], buffer[headerSize + i * entrySize + 27]);
+            }
             _ersPercent = State.ErsPercent;
             OnStateChanged?.Invoke(State);
         }
@@ -308,14 +313,19 @@ public sealed class TelemetryReceiver : IDisposable
             {
                 ulong sessionUid = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(6));
                 var session = _session;
+                var race = CurrentRaceState();
                 onSnapshot(new RaceSnapshot(
-                    sessionTime, sessionUid, CurrentRaceState(),
+                    sessionTime, sessionUid, race,
                     session is { SessionType: 10 or 11 },
                     session?.Weather ?? 0, session?.RainInMinutes,
-                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events, _ersPercent));
+                    session?.SafetyCar ?? 0, _fiaFlag, _damage, events, _ersPercent,
+                    session?.PitIdealLap ?? 0, session?.PitLatestLap ?? 0, session?.PitRejoin ?? 0,
+                    TyreOf(race.Timing.CarAheadIdx), TyreOf(race.Timing.CarBehindIdx)));
             }
         }
     }
+
+    private CarTyre TyreOf(int car) => car >= 0 && car < _carTyres.Length ? _carTyres[car] : default;
 
     private const byte CompoundFullWet = 8;          // visual compound
 

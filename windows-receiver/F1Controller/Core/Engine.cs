@@ -248,6 +248,12 @@ public sealed class Engine : IDisposable
         Track(desk);            // before the log: disposed in this order, so no reply finds it closed
         Track(callLogWriter);
         _receiver.OnQuestion += desk.Ask;
+        // Off the receive thread: writing the file must never hold up the controls
+        _receiver.OnHeard += text => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try { callLog.WriteNote($"heard  {text}"); }
+            catch (Exception) { /* the log is closed at shutdown */ }
+        });
     }
 
     internal void WireTelemetry(TelemetryReceiver telemetry)

@@ -50,6 +50,14 @@ public class SessionTests
             return Seal(PacketAuth.DirPhoneToPc, Ctx(PcSession), p, ++Ctr);
         }
 
+        public byte[] Heard(ushort length = 3)
+        {
+            var p = new byte[ControlPacket.HeardSize];
+            Convert.FromHexString("F9FFFFFF34120300676170").CopyTo(p, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(6), length);
+            return Seal(PacketAuth.DirPhoneToPc, Ctx(PcSession), p, ++Ctr);
+        }
+
         byte[] Seal(byte dir, byte[] ctx, byte[] payload, uint ctr)
         {
             var d = new byte[payload.Length + PacketAuth.TrailerSize];
@@ -474,6 +482,30 @@ public class SessionTests
         var phone = new Phone(0x11);
         Pair(s, phone, EpA);
         Assert.Equal(AcceptResult.Rejected, Accept(s, phone.Question(0xFFFFFFF0), EpA));
+    }
+
+    [Fact]
+    public void HeardTextNeedsTheActivePhoneAndASaneLength()
+    {
+        var s = NewSession();
+        var phone = new Phone(0x11);
+        Accept(s, phone.Ping(), EpA);
+        Assert.Equal(AcceptResult.Rejected, Accept(s, phone.Heard(), EpA));
+        Assert.Equal(AcceptResult.ControlNewPhone, Accept(s, phone.Control(), EpA));
+        var d = phone.Heard();
+        Assert.Equal(AcceptResult.Heard, s.Accept(d, EpB, out int n));
+        Assert.Equal((0x1234, "gap"), ControlPacket.ParseHeard(d.AsSpan(0, n))!.Value);
+        Assert.Equal(EpA, s.ActiveEndPoint);
+        Assert.Equal(AcceptResult.Rejected, Accept(s, d, EpA));                 // replay
+        Assert.Equal(AcceptResult.Rejected, Accept(s, phone.Heard(121), EpA));  // length past the end
+    }
+
+    [Fact]
+    public void HeardTextStaysOnOneLine()
+    {
+        var p = new byte[ControlPacket.HeardSize];
+        Convert.FromHexString("F9FFFFFF00000300610A62").CopyTo(p, 0);
+        Assert.Equal("a b", ControlPacket.ParseHeard(p)!.Value.Text);
     }
 
     [Fact]

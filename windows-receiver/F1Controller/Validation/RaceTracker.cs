@@ -262,6 +262,9 @@ public sealed class RaceTracker
                     Finished = resultStatus >= 3, // 3 finished, 4 DNF, 5 DSQ, 6 not classified, 7 retired
                     PitStatus = e[26],
                     NumPitStops = e[27],
+                    PenaltySeconds = e[30],
+                    Warnings = e[31],
+                    PenaltiesToServe = (byte)Math.Min(255, e[32] + e[33]), // drive-throughs and stop-gos
                 };
             }
         }
@@ -370,4 +373,7 @@ public readonly record struct RaceInfo(
     uint LastS3 = 0,
     uint MyBestS1 = 0,
     uint MyBestS2 = 0,
-    uint MyBestS3 = 0);
+    uint MyBestS3 = 0,
+    byte PenaltySeconds = 0,
+    byte Warnings = 0,
+    byte PenaltiesToServe = 0);

@@ -9,9 +9,10 @@ public enum Topic : byte
 {
     Gap = 1, Catching = 2, Position = 3, LapsLeft = 4, Tyres = 5, TyreTemps = 6, TyreAge = 7, LastLap = 8,
     BestLap = 9, SectorLoss = 10, Fuel = 11, Battery = 12, Flags = 13, Rain = 14, Damage = 15, Summary = 16,
+    PitWindow = 17, PitRejoin = 18, CarTyres = 19, Penalties = 20,
 }
 
-public enum Target : byte { None = 0, Ahead = 1, Behind = 2 }
+public enum Target : byte { None = 0, Ahead = 1, Behind = 2, FrontLeft = 3, FrontRight = 4, RearLeft = 5, RearRight = 6 }
 
 /// <summary>What the engineer says to one question, from the latest snapshot. Never guesses a missing value.</summary>
 public static class EngineerAnswers
@@ -29,8 +30,8 @@ public static class EngineerAnswers
         Topic.Catching => Catching((Target)q.Target, s, trend),
         Topic.Position => s.Race.Timing.Position == 0 ? NoData : $"P{s.Race.Timing.Position}.",
         Topic.LapsLeft => LapsLeft(s),
-        Topic.Tyres => Tyres(s.Race),
-        Topic.TyreTemps => TyreTemps(s.Race.TyreTemp),
+        Topic.Tyres => Tyres(s.Race, Wheel((Target)q.Target)),
+        Topic.TyreTemps => TyreTemps(s.Race.TyreTemp, Wheel((Target)q.Target)),
         Topic.TyreAge => HasCarStatus(s.Race) ? $"{Laps(s.Race.TyreAgeLaps)} old." : NoTyres,
         Topic.LastLap => LapTime(s.Race.Timing.LastLapMs),
         Topic.BestLap => LapTime(s.Race.Timing.BestLapMs),
@@ -41,6 +42,10 @@ public static class EngineerAnswers
         Topic.Rain => Rain(s),
         Topic.Damage => DamageReport(s.Damage),
         Topic.Summary => Summary(s),
+        Topic.PitWindow => PitWindow(s),
+        Topic.PitRejoin => PitRejoin(s),
+        Topic.CarTyres => CarTyres((Target)q.Target, s),
+        Topic.Penalties => Penalties(s.Race.Timing),
         _ => "I can't answer that one yet.",
     };
 
@@ -78,7 +83,7 @@ public static class EngineerAnswers
     private static string Catching(Target target, RaceSnapshot s, GapTrend trend)
     {
         if (NoCar(target, s) is string why) return why;
-        if (trend.PerLapMs(target) is not int change) return "Ask me again in a lap.";
+        if (trend.PerLapMs(target) is not int change) return Recent(target, trend);
         if (change > -WorthSayingMs && change < WorthSayingMs) return "The gap is steady.";
         string rate = EngineerRules.Seconds(Math.Abs((float)change));
         return (target, change < 0) switch
@@ -88,6 +93,73 @@ public static class EngineerAnswers
             (_, true) => $"The car behind is closing, {rate} a lap.",
             _ => $"You're pulling away from the car behind, {rate} a lap.",
         };
+    }
+
+    /// <summary>Before there are whole laps to compare: the change since this car became the one ahead or behind.</summary>
+    private static string Recent(Target target, GapTrend trend)
+    {
+        if (trend.Recent(target) is not var (change, seconds)) return "Too early to say, ask me in 15 seconds.";
+        if (change > -WorthSayingMs && change < WorthSayingMs) return "The gap is steady.";
+        string by = EngineerRules.Seconds(Math.Abs((float)change)), span = $"in the last {seconds} seconds.";
+        return (target, change < 0) switch
+        {
+            (Target.Ahead, true) => $"You've gained {by} on the car ahead {span}",
+            (Target.Ahead, false) => $"You've lost {by} to the car ahead {span}",
+            (_, true) => $"The car behind has gained {by} {span}",
+            _ => $"You've pulled {by} on the car behind {span}",
+        };
+    }
+
+    /// <summary>Why there is no stop to talk about, or null.</summary>
+    private static string? NoStop(RaceSnapshot s)
+    {
+        if (!s.IsRace) return "No pit stops to plan in this session.";
+        if (s.Race.Timing.Finished) return "The race is over.";
+        return s.Race.Timing.PitStatus != 0 ? "You're in the pits." : null;
+    }
+
+    private static string PitWindow(RaceSnapshot s)
+    {
+        if (NoStop(s) is string why) return why;
+        int lap = s.Race.Timing.CurrentLap, ideal = s.PitIdealLap, latest = s.PitLatestLap;
+        if (ideal == 0) return "No more stops planned.";
+        if (lap == 0) return NoData;
+        string last = latest > ideal ? $", latest is lap {latest}" : "";
+        if (lap < ideal) return lap == ideal - 1 ? $"Not this lap. Box next lap{last}." : $"Not this lap. Box on lap {ideal}{last}.";
+        if (lap == ideal) return $"Yes, box this lap{last}.";
+        return lap < latest ? $"The window's open, box any lap up to {latest}." : "Box this lap, it's the end of the window.";
+    }
+
+    // The game's own prediction. On a recorded race it was one or two places pessimistic, so say "around"
+    private static string PitRejoin(RaceSnapshot s)
+    {
+        if (NoStop(s) is string why) return why;
+        int now = s.Race.Timing.Position, then = s.PitRejoin;
+        if (now == 0 || then == 0) return "I don't have that yet.";
+        int lost = then - now;
+        string text = $"Box now and you're out around P{then}" +
+            (lost <= 0 ? "." : $", losing about {lost} {(lost == 1 ? "place" : "places")}.");
+        // Unknown whether the prediction allows for a slowed field
+        return s.SafetyCar is 1 or 2 ? text + " Could be better under the safety car." : text;
+    }
+
+    private static string CarTyres(Target target, RaceSnapshot s)
+    {
+        if (!s.IsRace || target is not (Target.Ahead or Target.Behind)) return NoTyres;
+        var t = s.Race.Timing;
+        bool ahead = target == Target.Ahead;
+        if ((ahead ? t.CarAheadIdx : t.CarBehindIdx) < 0) return ahead ? "You're leading, nobody ahead." : "Nobody behind you.";
+        var tyre = ahead ? s.TyreAhead : s.TyreBehind;
+        return tyre.Compound == 0 ? "I don't have their tyres."
+            : $"The car {(ahead ? "ahead" : "behind")} is on {CompoundName(tyre.Compound).ToLowerInvariant()}, {Laps(tyre.AgeLaps)} old.";
+    }
+
+    private static string Penalties(RaceInfo t)
+    {
+        if (t.Position == 0) return NoData;
+        string serve = t.PenaltiesToServe > 0 ? "You have a penalty to serve in the pits. " : "";
+        string time = t.PenaltySeconds > 0 ? $"{t.PenaltySeconds} seconds of penalties" : serve == "" ? "No penalties" : "No time penalties";
+        return $"{serve}{time}, {(t.Warnings == 0 ? "no" : t.Warnings)} {(t.Warnings == 1 ? "warning" : "warnings")}.";
     }
 
     private static string LapsLeft(RaceSnapshot s)
@@ -108,17 +180,24 @@ public static class EngineerAnswers
 
     private static int Worst(byte[] wear) => Array.IndexOf(wear, wear.Max());
 
-    private static string Tyres(RaceState race)
+    /// <summary>Index into the tyre arrays, or null when no single wheel was asked about.</summary>
+    private static int? Wheel(Target t) => t is >= Target.FrontLeft and <= Target.RearRight ? t - Target.FrontLeft : null;
+
+    private static string WheelName(int wheel) => char.ToUpperInvariant(WheelNames[wheel][0]) + WheelNames[wheel][1..];
+
+    private static string Tyres(RaceState race, int? wheel)
     {
         if (!HasCarStatus(race)) return NoTyres;
+        if (wheel is int w) return $"{WheelName(w)} is {race.TyreWear[w]} percent worn, {race.TyreTemp[w]} degrees.";
         int worst = Worst(race.TyreWear);
         return $"{CompoundName(race.TyreCompound)}, {Laps(race.TyreAgeLaps)} old. " +
             $"Worst is the {WheelNames[worst]}, {race.TyreWear[worst]} percent worn.";
     }
 
     // Order is FL FR RL RR; all zero means no car telemetry yet
-    private static string TyreTemps(byte[] t) => t.All(c => c == 0)
+    private static string TyreTemps(byte[] t, int? wheel) => t.All(c => c == 0)
         ? NoTyres
+        : wheel is int w ? $"{WheelName(w)} is {t[w]} degrees."
         : $"Fronts {t[0]} and {t[1]}, rears {t[2]} and {t[3]}.";
 
     private static string LapTime(uint ms) => ms == 0 ? "No lap time yet." : $"{EngineerRules.FormatLap(ms)}.";
@@ -233,6 +312,25 @@ public sealed class GapTrend
     private float _time;
     private byte _lap;
     private int _aheadCar, _behindCar;
+    private Since _aheadSince, _behindSince;
+
+    private const float RecentMinSeconds = 15f;  // shorter than this is mostly noise
+
+    /// <summary>The gap when this car became the neighbour, and now. Gap is null until there is one.</summary>
+    private struct Since
+    {
+        public int? Gap;
+        public int Now;
+        public float Start;
+
+        public void Update(bool clear, int? gap, float time)
+        {
+            if (clear || gap is null) Gap = null;
+            if (gap is not int now) return;
+            if (Gap is null) (Gap, Start) = (now, time);
+            Now = now;
+        }
+    }
 
     public void Update(RaceSnapshot s)
     {
@@ -247,8 +345,12 @@ public sealed class GapTrend
 
         // A pit stop moves the gap without anyone catching anyone; a skipped lap hides what happened
         bool broken = _seen && (t.PitStatus != 0 || (t.CurrentLap != _lap && t.CurrentLap != _lap + 1));
-        if (broken || t.CarAheadIdx != _aheadCar || t.CarAheadInPit) _ahead.Clear();
-        if (broken || t.CarBehindIdx != _behindCar || t.CarBehindInPit) _behind.Clear();
+        bool newAhead = broken || t.CarAheadIdx != _aheadCar || t.CarAheadInPit;
+        bool newBehind = broken || t.CarBehindIdx != _behindCar || t.CarBehindInPit;
+        if (newAhead) _ahead.Clear();
+        if (newBehind) _behind.Clear();
+        _aheadSince.Update(newAhead, t.GapAheadMs, s.SessionTime);
+        _behindSince.Update(newBehind, t.GapBehindMs, s.SessionTime);
 
         // Only a real lap start is sampled, so two samples are a whole lap apart
         if (_seen && t.CurrentLap == _lap + 1 && t.PitStatus == 0)
@@ -272,10 +374,20 @@ public sealed class GapTrend
         return history.Count < 2 ? null : (int)(((long)history[^1] - history[0]) / (history.Count - 1));
     }
 
+    /// <summary>Gap change in ms, and over how many seconds, since this car became the neighbour; null if too short.</summary>
+    public (int ChangeMs, int Seconds)? Recent(Target t)
+    {
+        var since = t == Target.Behind ? _behindSince : _aheadSince;
+        return since.Gap is int start && _time - since.Start >= RecentMinSeconds
+            ? ((int)((long)since.Now - start), (int)(_time - since.Start))
+            : null;
+    }
+
     public void Reset()
     {
         _ahead.Clear();
         _behind.Clear();
+        _aheadSince = _behindSince = default;
         _seen = false;
     }
 

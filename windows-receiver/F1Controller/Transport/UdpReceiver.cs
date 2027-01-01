@@ -75,6 +75,9 @@ public sealed class UdpReceiver : IDisposable
 
     /// <summary>Fires once per question, on the receive thread: a subscriber only stores it.</summary>
     public event Action<Question>? OnQuestion;
+    /// <summary>What the phone heard, once per radio question, on the receive thread: a subscriber must not block.</summary>
+    public event Action<string>? OnHeard;
+    private ushort? _lastHeardId;
     private ushort? _lastQuestionId; // the phone sends each question 3 times
 
     // PPS counter
@@ -149,6 +152,16 @@ public sealed class UdpReceiver : IDisposable
                     continue;
                 }
 
+                if (accepted == AcceptResult.Heard)
+                {
+                    var heard = ControlPacket.ParseHeard(payload)!.Value; // Session checked it
+                    if (heard.Id == _lastHeardId) continue;
+                    _lastHeardId = heard.Id;
+                    try { OnHeard?.Invoke(heard.Text); }
+                    catch (Exception ex) { Console.WriteLine($"[Transport] Heard handler failed: {ex.Message}"); }
+                    continue;
+                }
+
                 if (accepted == AcceptResult.Question)
                 {
                     var question = ControlPacket.ParseQuestion(payload)!.Value; // Session checked it
@@ -167,6 +180,7 @@ public sealed class UdpReceiver : IDisposable
                 {
                     _lastSeq = null;
                     _lastQuestionId = null;
+                    _lastHeardId = null;
                 }
                 if (_lastSeq is uint last)
                 {

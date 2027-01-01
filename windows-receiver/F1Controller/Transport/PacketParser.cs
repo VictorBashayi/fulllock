@@ -35,6 +35,24 @@ public readonly record struct ControlPacket(
     public const uint QuestionMarker = 0xFFFFFFFA;
     public const int QuestionSize = 8;
 
+    /// <summary>
+    /// What the phone's speech recogniser heard, for the log (128 bytes, little-endian):
+    /// [marker:u32][id:u16][length:u16][UTF-8 text:120]. Sealed like a control packet.
+    /// </summary>
+    public const uint HeardMarker = 0xFFFFFFF9;
+    public const int HeardSize = 128;
+
+    public static (ushort Id, string Text)? ParseHeard(ReadOnlySpan<byte> data)
+    {
+        if (data.Length != HeardSize || BinaryPrimitives.ReadUInt32LittleEndian(data) != HeardMarker) return null;
+        int length = BinaryPrimitives.ReadUInt16LittleEndian(data[6..]);
+        if (length > HeardSize - 8) return null;
+        // It ends up as one line of the log
+        var text = System.Text.Encoding.UTF8.GetString(data.Slice(8, length)).ToCharArray();
+        for (int i = 0; i < text.Length; i++) if (char.IsControl(text[i])) text[i] = ' ';
+        return (BinaryPrimitives.ReadUInt16LittleEndian(data[4..]), new string(text));
+    }
+
     public static Engineer.Question? ParseQuestion(ReadOnlySpan<byte> data) =>
         data.Length == QuestionSize && BinaryPrimitives.ReadUInt32LittleEndian(data) == QuestionMarker
             ? new Engineer.Question(BinaryPrimitives.ReadUInt16LittleEndian(data[4..]), data[6], data[7])
