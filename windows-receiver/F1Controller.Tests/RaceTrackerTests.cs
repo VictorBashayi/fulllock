@@ -18,12 +18,13 @@ public class RaceTrackerTests
     }
 
     private static byte[] PlayerLap(byte lap, uint lastLapMs, bool invalid = false, byte driverStatus = 1,
-        byte sector = 0, ushort s1 = 0, ushort s2 = 0)
+        byte sector = 0, ushort s1 = 0, ushort s2 = 0, byte pit = 0)
     {
         var buf = new byte[Header + 22 * Entry];
         Car(buf, 0, position: 1, pitStatus: 0);
         int o = Header;
         buf[o + 25] = lap;
+        buf[o + 26] = pit;
         buf[o + 29] = (byte)(invalid ? 1 : 0);
         buf[o + 35] = driverStatus;
         buf[o + 28] = sector;
@@ -207,5 +208,79 @@ public class RaceTrackerTests
         float t = Sectors(tracker, 2, 50f, status: 3);
         tracker.Process(PlayerLap(3, 80000), Header, 0, t + 20);
         Assert.Equal(0u, tracker.Info.LastS1);
+    }
+
+    /// <summary>Crosses into <paramref name="lap"/> with a time for the lap before it.</summary>
+    private static void Cross(RaceTracker t, byte lap, float time, byte pit = 0, bool invalid = false) =>
+        t.Process(PlayerLap(lap, 80000, invalid, driverStatus: 4, pit: pit), Header, 0, time);
+
+    private static (uint, uint, uint) Last(RaceTracker t) => (t.Info.LastS1, t.Info.LastS2, t.Info.LastS3);
+
+    private static readonly (uint, uint, uint) Whole = (25000u, 30000u, 25000u);
+    private static readonly (uint, uint, uint) None = (0u, 0u, 0u);
+
+    [Fact]
+    public void RacePitLapIsNotAFullLapButStillCompletes()
+    {
+        var tracker = new RaceTracker();
+        var laps = Laps(tracker);
+        tracker.Process(PlayerLap(2, 0, driverStatus: 4), Header, 0, 50f);
+        float t = Sectors(tracker, 2, 50f, status: 4);
+        tracker.Process(PlayerLap(2, 0, driverStatus: 4, sector: 2, s1: 25000, s2: 30000, pit: 1), Header, 0, t + 10);
+        Cross(tracker, 3, t + 20, pit: 1);               // the pit lane runs across the line
+        Assert.Equal(None, Last(tracker));
+        Assert.Single(laps);                             // PBs and lap history are as before
+
+        t = Sectors(tracker, 3, t + 20, status: 4);      // left the pits early in this lap
+        Cross(tracker, 4, t + 20);
+        Assert.Equal(None, Last(tracker));
+
+        t = Sectors(tracker, 4, t + 20, status: 4);
+        Cross(tracker, 5, t + 20);
+        Assert.Equal(Whole, Last(tracker));
+    }
+
+    [Fact]
+    public void AnInvalidLapDrivenWholeStillHasItsSectors()
+    {
+        var tracker = new RaceTracker();
+        var laps = Laps(tracker);
+        tracker.Process(PlayerLap(2, 0), Header, 0, 50f);
+        float t = Sectors(tracker, 2, 50f, invalid: true);
+        Cross(tracker, 3, t + 20);
+        Assert.Equal(Whole, Last(tracker));
+        Assert.Empty(laps);
+    }
+
+    [Fact]
+    public void FlashbackAcrossTheLineClearsLastSectorsAndLaterLapsSetThemAgain()
+    {
+        var tracker = new RaceTracker();
+        tracker.Process(PlayerLap(2, 0, driverStatus: 4), Header, 0, 50f);
+        float t = Sectors(tracker, 2, 50f, status: 4);
+        Cross(tracker, 3, t + 20);                       // t + 20 = 125
+        Assert.Equal(Whole, Last(tracker));
+
+        tracker.Process(PlayerLap(2, 0, driverStatus: 4, sector: 2, s1: 25000, s2: 30000), Header, 0, 110f);
+        Assert.Equal(None, Last(tracker));
+
+        Cross(tracker, 3, 130f);                         // sectors were lost in the rewind
+        Assert.Equal(None, Last(tracker));
+        t = Sectors(tracker, 3, 130f, status: 4);
+        Cross(tracker, 4, t + 20);
+        Assert.Equal(Whole, Last(tracker));
+    }
+
+    [Fact]
+    public void FlashbackWithinALapKeepsItsPitMark()
+    {
+        var tracker = new RaceTracker();
+        tracker.Process(PlayerLap(2, 0, driverStatus: 4), Header, 0, 50f);
+        tracker.Process(PlayerLap(3, 80000, driverStatus: 4, pit: 1), Header, 0, 100f);   // pit lane over the line
+        tracker.Process(PlayerLap(3, 80000, driverStatus: 4), Header, 0, 115f);           // out of the pits
+        tracker.Process(PlayerLap(3, 80000, driverStatus: 4), Header, 0, 105f);           // flashback, still sector 1
+        float t = Sectors(tracker, 3, 105f, status: 4);
+        Cross(tracker, 4, t + 20);
+        Assert.Equal(None, Last(tracker));
     }
 }
