@@ -39,7 +39,7 @@ val RACE_WORDS: List<String> = """
     what's where's how's who'll mate yeah yes please tell give let know bit right
     track holding coming left rear
     we're they're still back clear closer race done end enough gain energy ers drs fault few didn't sorry hear get
-    seconds push caught
+    seconds push caught want until
     zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
     seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred
 """.trim().split(Regex("\\s+")).distinct()
@@ -55,9 +55,11 @@ private val COPY = setOf("copy", "roger", "understood", "got", "thanks", "ok", "
 private val COPY_FILLER = COPY + setOf("that", "it", "mate", "yeah", "yes")
 // "you are very quiet" is a remark, not an order to stop the calls.
 private val QUIET = setOf("quiet", "silence")
-private val QUIET_FILLER = QUIET + setOf(
-    "please", "be", "keep", "now", "just", "ok", "okay", "mate", "yeah", "you", "can", "for", "a", "bit",
-    "the", "last", "few", "lap", "laps",
+// Words a mute order can carry, so "shut up for the last lap" isn't read as a lap question.
+private val MUTE_FILLER = QUIET + setOf(
+    "shut", "up", "leave", "me", "alone", "stop", "talking", "talk", "speak", "don't", "no", "not", "can't", "much",
+    "i", "to", "too", "please", "be", "keep", "stay", "now", "right", "just", "ok", "okay", "mate", "yeah", "you",
+    "can", "for", "a", "bit", "on", "until", "the", "last", "few", "lap", "laps",
 )
 private val RAIN = setOf("rain", "raining", "rainy", "weather", "wet", "damp", "forecast")
 
@@ -121,9 +123,12 @@ class QuestionParser {
             else -> null
         }
         val iAm = words.any("i'm", "i'll") || "i" in words && words.any("am", "are", "can", "have")
-        // "how far behind am i" measures us, so it means the car ahead. "gap ahead" or "the car ahead" name the car.
-        val aboutUs = topic == Topic.GAP && named != null && words.any("i", "i'm") && "can" !in words
-        val carNamed = words.any("gap", "gaps", "interval", "car", "guy", "clear") || words.all("the", "one")
+        // "how far behind am i" measures us, so it means the car ahead. "gap ahead" or "the car ahead" name the car,
+        // and "what have i got behind" or "how far behind he is" aren't about us at all.
+        val aboutUs = topic == Topic.GAP && named != null && words.any("i", "i'm") && "he" !in words &&
+            words.any("far", "close", "back", "him", "am", "are", "i'm")
+        val carNamed = words.any("gap", "gaps", "interval", "car", "guy", "clear") || words.all("the", "one") ||
+            "him" !in words && ("from" in words || words.all("to", "the"))
         // "the car i'm behind" could be read either way.
         if (aboutUs && carNamed && "i'm" in words) return Heard.Unknown
         val target = when {
@@ -144,16 +149,19 @@ class QuestionParser {
             lastTopic = topic
             return Heard.Ask(topic, Target.NONE)
         }
+        val mute = w.any { it in QUIET } || w.all("shut", "up") || w.all("leave", "alone") ||
+            w.any("talk", "talking", "speak") && w.any("stop", "don't", "no", "not", "can't", "much")
         val missed = (w.any("didn't") || w.all("did", "not")) && w.any("catch", "hear", "get")
         return when {
-            w.any { it in QUIET } && QUIET_FILLER.containsAll(w) -> Heard.Quiet
+            mute && MUTE_FILLER.containsAll(w) -> Heard.Quiet
             missed && only("i", "didn't", "did", "not", "catch", "hear", "get", "that", "sorry", "it", "you", "what",
                     "say", "again", "mate", "the", "last", "bit") ||
                 w.all("what", "was", "that") && only("what", "was", "that", "sorry", "mate") -> Heard.SayAgain
             // "i didn't catch him" is not a request to repeat, nor a question we can read.
             missed -> Heard.Unknown
             w.all("what", "latest") && only("what", "the", "latest", "mate", "then", "so", "is") -> ask(Topic.SUMMARY)
-            w.all("i", "leading") && only("am", "are", "i", "still", "leading", "the", "race", "now", "mate") ->
+            "i" in w && w.any("lead", "leading") &&
+                only("am", "are", "i", "in", "still", "lead", "leading", "the", "race", "now", "mate") ->
                 ask(Topic.POSITION)
             w.any("i", "i'm") && w.all("on", "last", "lap") &&
                 only("am", "are", "i", "i'm", "on", "the", "last", "final", "lap", "now", "yet", "mate") -> ask(Topic.LAPS_LEFT)
@@ -179,7 +187,6 @@ class QuestionParser {
         val gap = w.any("gap", "gaps", "far", "close")
         val rain = w.any { it in RAIN }
         return w.any { it in NOT_YET && !(it == "fastest" && "my" in w && "who" !in w) } ||
-            w.any("latest", "leading") ||
             "stopped" in w && !rain ||
             w.all("stay", "out") && "quiet" !in w ||
             "come" in w && w.any("out", "in") && (!rain || "should" in w) ||
@@ -190,6 +197,7 @@ class QuestionParser {
             // Tyre life and tyre choice are estimates. "front left" is a wheel, not laps left.
             tyres && "left" in w && w.any("lap", "laps", "life") && "done" !in w ||
             tyres && w.any("longer", "survive", "make", "next") ||
+            tyres && "laps" in w && w.any("can", "will") ||
             tyres && "last" in w && w.any("will", "can", "long") ||
             tyres && (w.any("best") || "should" in w && "save" !in w) ||
             w.all("make", "end") && "fuel" !in w ||

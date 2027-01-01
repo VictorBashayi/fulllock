@@ -12,6 +12,7 @@ private val catchBehind = ask(Topic.CATCHING, Target.BEHIND)
 
 private val cases: List<Pair<Heard, List<String>>> = listOf(
     gapAhead to listOf(
+        "how far am i from the front", "how far am i from front", "how far back am i from him", "am i behind him", "am i behind",
         "get back to me with the gap", "can we get the gap", "can you give us the gap",
         "how far behind are we", "how far behind we", "gap front", "how far is the guy front", "how far back am i", "tell me how far behind i am", "gap ahead and what's my position", "gap ahead and how are my tyres",
         "what's the gap to the car ahead", "how far is the guy in front", "gap", "what's the gap",
@@ -20,6 +21,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "how far am i behind him",
     ),
     gapBehind to listOf(
+        "do i have any one behind me", "have i got any one behind", "what have i got behind", "i want to know how far behind he is",
         "how far ahead are we", "how far back is he", "gap back", "how close am i to the one behind", "am i clear behind", "are we clear behind", "gap behind and how are my tyres", "gap behind and when should i pit",
         "gap behind", "who's close behind me how far", "how far ahead am i", "what's the gap to the guy behind",
         "is it quiet behind",
@@ -36,6 +38,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "am i getting caught",
     ),
     ask(Topic.POSITION) to listOf(
+        "am i in the lead", "are we in the lead",
         "where are we", "where are we now", "am i leading", "are we still leading the race","what position am i in", "where am i", "what place are we"),
     ask(Topic.LAPS_LEFT) to listOf(
         "we're on the last lap",
@@ -76,10 +79,12 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     Heard.Copy to listOf(
         "ok", "okay","copy that", "copy", "roger", "ok got it", "understood mate"),
     Heard.Quiet to listOf(
+        "don't talk for the last few laps", "leave me alone for the last lap", "shut up for the last lap", "quiet on the last lap", "stay quiet", "stop talking until the last lap",
         "i can't talk right now", "can't talk", "i can not talk now", "quiet for the last few laps", "quiet for a few laps", "quiet the last laps","quiet please", "leave me alone", "stop talking", "shut up", "don't talk to me", "be quiet",
         "keep quiet for a bit", "you talk too much"),
     Heard.Talk to listOf("you can talk", "you can talk now", "you can speak again"),
     Heard.NotYet to listOf(
+        "how many laps can i do on these tyres", "how many laps will these tyres do", "who's in the lead",
         "where are they", "how are they doing", "what's the latest i can go", "should i come in it's raining", "what's the fastest lap", "can i finish on these tyres", "where will i finish", "drs fault", "is he leading",
         "when should i pit", "box this lap", "if i pit under this safety car what do i lose",
         "how many laps are left in these tyres", "will these tyres last", "can i make it to the end on these",
@@ -118,6 +123,14 @@ class QuestionParserTest {
         assertEquals(catchAhead, p.parse("am i catching him"))
         assertEquals(catchBehind, p.parse("and behind"))
         assertEquals(catchBehind, p.parse("is the gap closing"))
+    }
+
+    @Test fun frontAfterTheCarBehind() {
+        val p = QuestionParser()
+        for (said in listOf("gap front", "how far is the guy front")) {
+            assertEquals(gapBehind, p.parse("gap behind"))
+            assertEquals(said, gapAhead, p.parse(said))
+        }
     }
 
     @Test fun otherQuestionsLeaveTheCarAlone() {
