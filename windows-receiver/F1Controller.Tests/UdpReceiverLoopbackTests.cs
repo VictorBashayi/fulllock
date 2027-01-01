@@ -12,8 +12,7 @@ namespace F1Controller.Tests;
 public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
 {
     static readonly byte[] Key = RandomNumberGenerator.GetBytes(32);
-    byte[] Nonce = [1, 2, 3, 4, 5, 6, 7, 8];
-    void Nonce2() => Nonce = [9, 9, 9, 9, 9, 9, 9, 9];
+    byte[] _nonce = [1, 2, 3, 4, 5, 6, 7, 8];
 
     readonly Session _session = new(Key);
     readonly CancellationTokenSource _cts = new();
@@ -53,7 +52,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         BinaryPrimitives.WriteUInt32LittleEndian(p, ControlPacket.PingMarker);
         BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(4), ++_seq);
         p[16] = 2;
-        Nonce.CopyTo(p, 17);
+        _nonce.CopyTo(p, 17);
         return Seal(Key, PacketAuth.DirPhoneToPc, [], p, ++_ctr);
     }
 
@@ -62,14 +61,14 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         var p = new byte[ControlPacket.Size];
         BinaryPrimitives.WriteUInt32LittleEndian(p, ++_seq);
         BinaryPrimitives.WriteInt16LittleEndian(p.AsSpan(12), steer);
-        return Seal(key ?? Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. Nonce], p, ++_ctr);
+        return Seal(key ?? Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. _nonce], p, ++_ctr);
     }
 
     byte[] Question(ushort id)
     {
         var p = Convert.FromHexString("FAFFFFFF00000501");
         BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(4), id);
-        return Seal(Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. Nonce], p, ++_ctr);
+        return Seal(Key, PacketAuth.DirPhoneToPc, [.. _session.PcSession.ToArray(), .. _nonce], p, ++_ctr);
     }
 
     static async Task Until(Func<bool> done)
@@ -87,6 +86,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         await _phone.SendAsync(Control(0x4000), _pc);
         await Until(() => _rx.IsReceiving);
         var last = _rx.LastPacket;
+        var jitter = _rx.JitterUs;
 
         for (int i = 0; i < 3; i++) await _phone.SendAsync(Question(7), _pc);
         await _phone.SendAsync(Question(8), _pc); // arriving proves the three before it were handled
@@ -94,6 +94,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
 
         Assert.Equal([new Question(7, 5, 1), new Question(8, 5, 1)], asked);
         Assert.Equal(last, _rx.LastPacket);
+        Assert.Equal(jitter, _rx.JitterUs);
         Assert.Equal(0, _rx.PacketLossPercent);
         Assert.Equal(0, _rx.RejectedPackets);
     }
@@ -123,7 +124,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         await _phone.SendAsync(Question(7), _pc);
         await Until(() => asked == 1);
 
-        Nonce2(); // the app reconnected: new nonce
+        _nonce = [9, 9, 9, 9, 9, 9, 9, 9]; // the app reconnected
         await PairAsync();
         await _phone.SendAsync(Control(0), _pc);
         await _phone.SendAsync(Question(7), _pc);
@@ -142,7 +143,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         await _phone.SendAsync(Ping(), _pc);
         var pong = await Recv(2000);
         Assert.NotNull(pong);
-        Assert.True(PacketAuth.TryOpen(Key, PacketAuth.DirPcToPhone, [.. _session.PcSession.ToArray(), .. Nonce], pong, out _, out _));
+        Assert.True(PacketAuth.TryOpen(Key, PacketAuth.DirPcToPhone, [.. _session.PcSession.ToArray(), .. _nonce], pong, out _, out _));
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public sealed class UdpReceiverLoopbackTests : IAsyncLifetime
         _rx.SendToPhone(state);
         var d = await Recv(2000);
         Assert.NotNull(d);
-        Assert.True(PacketAuth.TryOpen(Key, PacketAuth.DirPcToPhone, [.. _session.PcSession.ToArray(), .. Nonce], d, out var n, out _));
+        Assert.True(PacketAuth.TryOpen(Key, PacketAuth.DirPcToPhone, [.. _session.PcSession.ToArray(), .. _nonce], d, out var n, out _));
         Assert.Equal(state, d[..n]);
     }
 
