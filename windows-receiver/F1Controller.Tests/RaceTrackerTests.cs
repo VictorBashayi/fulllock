@@ -181,4 +181,31 @@ public class RaceTrackerTests
         tracker.Process(PlayerLap(3, 80000), Header, 0, t + 20);
         Assert.Equal(((uint)80000, (ushort)25000, (ushort)30000), got);
     }
+
+    [Fact]
+    public void LastAndBestSectorsAreSetByAWholeLapAndClearedByAPartialOne()
+    {
+        var tracker = new RaceTracker();
+        tracker.Process(PlayerLap(2, 0), Header, 0, 50f);
+        float t = Sectors(tracker, 2, 50f);
+        tracker.Process(PlayerLap(3, 80000), Header, 0, t + 20);
+        var i = tracker.Info;
+        Assert.Equal((25000u, 30000u, 25000u), (i.LastS1, i.LastS2, i.LastS3));
+        Assert.Equal((25000u, 30000u, 25000u), (i.MyBestS1, i.MyBestS2, i.MyBestS3));
+
+        tracker.Process(PlayerLap(4, 12000), Header, 0, t + 40);     // no sector times: not a whole lap
+        i = tracker.Info;
+        Assert.Equal((0u, 0u, 0u), (i.LastS1, i.LastS2, i.LastS3));
+        Assert.Equal((25000u, 30000u, 25000u), (i.MyBestS1, i.MyBestS2, i.MyBestS3));
+    }
+
+    [Fact]
+    public void OutLapLeavesLastSectorsUnset()
+    {
+        var tracker = new RaceTracker();
+        tracker.Process(PlayerLap(2, 0, driverStatus: 3), Header, 0, 50f);
+        float t = Sectors(tracker, 2, 50f, status: 3);
+        tracker.Process(PlayerLap(3, 80000), Header, 0, t + 20);
+        Assert.Equal(0u, tracker.Info.LastS1);
+    }
 }

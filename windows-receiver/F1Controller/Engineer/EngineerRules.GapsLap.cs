@@ -102,8 +102,8 @@ public sealed partial class EngineerRules
     private static bool IsPersonalBest(RaceInfo prev, RaceInfo cur) =>
         prev.BestLapMs != 0 && cur.BestLapMs != 0 && cur.BestLapMs < prev.BestLapMs;
 
-    private static string Seconds(float ms) => (ms / 1000f).ToString("0.0", CultureInfo.InvariantCulture);
+    internal static string Seconds(float ms) => (ms / 1000f).ToString("0.0", CultureInfo.InvariantCulture);
 
-    private static string FormatLap(uint ms) =>
+    internal static string FormatLap(uint ms) =>
         $"{ms / 60000}:{ms / 1000 % 60:00}.{ms % 1000:000}";
 }

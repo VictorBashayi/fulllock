@@ -21,4 +21,5 @@ public sealed record RaceSnapshot(
     byte SafetyCar,
     sbyte FiaFlag,
     Damage Damage,
-    IReadOnlyList<GameEvent> Events);
+    IReadOnlyList<GameEvent> Events,
+    byte? ErsPercent = null);
