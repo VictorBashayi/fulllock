@@ -12,7 +12,7 @@ private val catchBehind = ask(Topic.CATCHING, Target.BEHIND)
 
 private val cases: List<Pair<Heard, List<String>>> = listOf(
     gapAhead to listOf(
-        "how far am i from the front", "how far am i from front", "how far back am i from him", "am i behind him", "am i behind",
+        "how far behind the guy are we", "how far behind that car are we", "how far behind him are we", "how close are we behind him", "how close behind him am i", "ok how far behind are we", "okay how close are we to the car ahead", "are we far behind", "are we close to the car ahead", "do we have anyone close ahead", "have we got a gap ahead", "are we ok ahead", "how close am i to the car in front", "and how far ahead is he", "what's the latest on the gap", "gap to the red car", "how far am i from the front", "how far am i from front", "how far back am i from him", "am i behind him", "am i behind",
         "get back to me with the gap", "can we get the gap", "can you give us the gap",
         "how far behind are we", "how far behind we", "gap front", "how far is the guy front", "how far back am i", "tell me how far behind i am", "gap ahead and what's my position", "gap ahead and how are my tyres",
         "what's the gap to the car ahead", "how far is the guy in front", "gap", "what's the gap",
@@ -21,19 +21,19 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "how far am i behind him",
     ),
     gapBehind to listOf(
-        "do i have any one behind me", "have i got any one behind", "what have i got behind", "i want to know how far behind he is",
+        "are we ok behind", "are we good behind", "am i ok behind", "am i good behind", "are we safe behind", "am i safe behind", "do we have anyone close behind", "do i have anyone close behind me", "have we got anyone close behind", "have i got anybody behind", "is anyone close behind", "is there anyone behind us", "how close is he behind me", "how close is the car behind us", "how much have we got behind", "how far back is the car behind", "how far ahead of him are we", "how far are we ahead", "latest on the gap behind", "do i have any one behind me", "have i got any one behind", "what have i got behind", "i want to know how far behind he is",
         "how far ahead are we", "how far back is he", "gap back", "how close am i to the one behind", "am i clear behind", "are we clear behind", "gap behind and how are my tyres", "gap behind and when should i pit",
         "gap behind", "who's close behind me how far", "how far ahead am i", "what's the gap to the guy behind",
         "is it quiet behind",
     ),
     catchAhead to listOf(
-        "am i losing to the car ahead", "am i losing him",
+        "are we losing time to the car ahead", "will we catch him", "can we catch him", "are we closing in on him", "are we gaining on him", "have we caught him", "am i losing to the car ahead", "am i losing him",
         "have i caught him", "have we caught them", "are we catching them", "am i losing time to the car ahead", "are we losing time to him", "are they pulling away", "am i getting closer", "have i caught up",
         "am i catching him", "am i gaining on the car ahead", "is he pulling away", "tell me if i'm catching him",
         "am i closing",
     ),
     catchBehind to listOf(
-        "are we pulling away", "are they catching us", "they're catching us", "have they caught us", "getting caught", "is he gaining time on me", "is he getting closer",
+        "are we going to get caught", "will we get caught", "are we about to get caught", "am i going to get caught", "are we getting caught", "am i getting caught by him", "is he going to catch us", "will they catch us", "is the blue car catching me", "is the red car catching us", "are we being caught", "am i being caught", "are we pulling away", "are they catching us", "they're catching us", "have they caught us", "getting caught", "is he gaining time on me", "is he getting closer",
         "is he catching me", "am i pulling away", "is the car behind closing", "is he gaining on me",
         "am i getting caught",
     ),
@@ -41,7 +41,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "am i in the lead", "are we in the lead",
         "where are we", "where are we now", "am i leading", "are we still leading the race","what position am i in", "where am i", "what place are we"),
     ask(Topic.LAPS_LEFT) to listOf(
-        "we're on the last lap",
+        "is this our last lap", "are we on our last lap", "is this my last lap", "am i on my last lap", "are we last lap", "am i on last lap", "is this last lap", "we're on our last lap", "is it the last lap", "we're on the last lap",
         "how far to the end", "how close are we to the end", "how long to the end", "how far to the finish", "are we on the last lap", "am i on the last lap", "we on the last lap", "how many laps to the finish", "what lap is this", "what lap am i on",
         "how many laps left", "how many laps to go", "is this the last lap", "what lap are we on", "how long to go",
         "is it the final lap", "what lap is it",
@@ -53,13 +53,14 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ),
     ask(Topic.TYRE_TEMPS) to listOf("tyre temperatures", "what are my tire temps", "are the tyres too hot"),
     ask(Topic.TYRE_AGE) to listOf(
-        "how many laps have these tyres done", "laps done on these tyres","how old are these tyres", "what's the tyre age", "how many laps on these tyres"),
-    ask(Topic.LAST_LAP) to listOf("what was my last lap", "last lap time", "how was that lap", "what is my last lap",
+        "how long have we been on these tyres", "how long have i been on these", "how many laps have these tyres done", "laps done on these tyres","how old are these tyres", "what's the tyre age", "how many laps on these tyres"),
+    ask(Topic.LAST_LAP) to listOf(
+        "what was our last lap", "how was our last lap", "how was my last lap time", "what is my last lap time", "what was my last lap", "last lap time", "how was that lap", "what is my last lap",
         "how did that lap go", "what did i do on the last lap"),
     ask(Topic.BEST_LAP) to listOf(
         "what's my fastest lap", "our fastest lap","my best lap", "what's my best time"),
     ask(Topic.SECTOR_LOSS) to listOf(
-        "where am i gaining time", "where did we gain time", "where are we losing time","where am i losing time", "how was that sector", "which sector am i losing in"),
+        "how much are we losing", "how much time am i losing", "where are we losing time", "where am i gaining time", "where did we gain time", "where are we losing time","where am i losing time", "how was that sector", "which sector am i losing in"),
     ask(Topic.FUEL) to listOf(
         "do i have enough fuel to finish", "can we finish on this fuel", "enough fuel to the end",
         "do i need to save fuel", "am i behind on fuel", "how's the fuel", "do i need to lift and coast",
@@ -67,7 +68,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.BATTERY) to listOf(
         "how much energy", "how's the ers","how much battery", "how's the battery looking"),
     ask(Topic.FLAGS) to listOf(
-        "is there a yellow in sector two", "is it yellow", "is it red", "blue in sector one", "yellow sector two", "virtual safety car","is the safety car out", "is there a yellow flag", "is it a virtual safety car"),
+        "is the virtual out", "is the red flag out", "is it still yellow", "is there a yellow in sector two", "is it yellow", "is it red", "blue in sector one", "yellow sector two", "virtual safety car","is the safety car out", "is there a yellow flag", "is it a virtual safety car"),
     ask(Topic.RAIN) to listOf(
         "has it stopped raining", "when does the rain come in", "stopped raining","is it going to rain", "when is the rain coming", "what's the weather doing"),
     ask(Topic.DAMAGE) to listOf(
@@ -82,7 +83,8 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
         "don't talk for the last few laps", "leave me alone for the last lap", "shut up for the last lap", "quiet on the last lap", "stay quiet", "stop talking until the last lap",
         "i can't talk right now", "can't talk", "i can not talk now", "quiet for the last few laps", "quiet for a few laps", "quiet the last laps","quiet please", "leave me alone", "stop talking", "shut up", "don't talk to me", "be quiet",
         "keep quiet for a bit", "you talk too much"),
-    Heard.Talk to listOf("you can talk", "you can talk now", "you can speak again"),
+    Heard.Talk to listOf(
+        "don't stop talking", "please don't stop talking", "keep talking", "you can talk", "you can talk now", "you can speak again"),
     Heard.NotYet to listOf(
         "how many laps can i do on these tyres", "how many laps will these tyres do", "who's in the lead",
         "where are they", "how are they doing", "what's the latest i can go", "should i come in it's raining", "what's the fastest lap", "can i finish on these tyres", "where will i finish", "drs fault", "is he leading",
@@ -131,6 +133,19 @@ class QuestionParserTest {
             assertEquals(gapBehind, p.parse("gap behind"))
             assertEquals(said, gapAhead, p.parse(said))
         }
+    }
+
+    @Test fun shortFollowUpsAndLosingTime() {
+        val p = QuestionParser()
+        assertEquals(gapBehind, p.parse("gap behind"))
+        assertEquals(gapAhead, p.parse("and front"))
+        assertEquals(catchAhead, p.parse("am i catching him"))
+        assertEquals(catchAhead, p.parse("is he losing time"))
+        assertEquals(catchBehind, p.parse("is he catching me"))
+        assertEquals(catchBehind, p.parse("is he losing time"))
+        // After a question about something else, "the front" could be the wing or the tyres
+        p.parse("how are my tyres")
+        assertEquals(Heard.Unknown, p.parse("and front"))
     }
 
     @Test fun otherQuestionsLeaveTheCarAlone() {
