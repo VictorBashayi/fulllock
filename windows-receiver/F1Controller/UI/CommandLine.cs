@@ -22,6 +22,7 @@ public sealed record CommandLine(Command Command, EngineOptions Options, string?
                     break;
                 case "--validate": o = o with { Validate = true }; break;
                 case "--log-transport": o = o with { LogTransport = true }; break;
+                case "--record-race": o = o with { RecordRace = true }; break;
                 case "--no-vigem": o = o with { NoVigem = true }; break;
                 case "--no-telemetry": o = o with { NoTelemetry = true }; break;
                 case "--radio-demo": o = o with { RadioDemo = true }; break;

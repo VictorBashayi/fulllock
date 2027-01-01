@@ -25,6 +25,13 @@ public class CommandLineTests
         Assert.True(c.Options.NoVigem);
     }
 
+    [Fact]
+    public void RecordRace_OffUnlessAsked()
+    {
+        Assert.False(CommandLine.Parse([]).Options.RecordRace);
+        Assert.True(CommandLine.Parse(["--record-race"]).Options.RecordRace);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("70000")]

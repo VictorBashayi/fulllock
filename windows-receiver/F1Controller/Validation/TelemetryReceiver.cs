@@ -79,6 +79,10 @@ public sealed class TelemetryReceiver : IDisposable
     /// <summary>packetFormat of the last telemetry packet seen (e.g. 2021, 2024); 0 if none.</summary>
     public int PacketFormat { get; private set; }
 
+    /// <summary>When set, gets every F1 2021 datagram; it picks what to keep.</summary>
+    public RaceRecorder? Recorder { get; set; }
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+
     private readonly int _port;
     private UdpClient? _client;
 
@@ -190,6 +194,9 @@ public sealed class TelemetryReceiver : IDisposable
             PacketFormat = format;
             Console.WriteLine($"[Telemetry] Receiving F1 {format} telemetry format.");
         }
+
+        if (format == 2021)
+            Recorder?.Record(packetId, buffer, _clock.ElapsedMilliseconds);
 
         if (packetId == PacketIdCarTelemetry)
         {

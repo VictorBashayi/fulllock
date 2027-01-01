@@ -160,6 +160,7 @@ class Program
               --port <N>        UDP listen port (default: 5555)
               --validate        Enable F1 telemetry validation (port 20777)
               --log-transport   Log transport metrics to CSV
+              --record-race     Save race telemetry to the logs folder
               --no-vigem        Disable virtual controller (transport only)
               --no-telemetry    Don't listen for game telemetry / send it to the phone
               --radio-demo      Send one sample engineer call of each priority once the phone connects
