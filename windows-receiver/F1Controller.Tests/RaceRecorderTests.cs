@@ -101,7 +101,9 @@ public class RaceRecorderTests
         {
             using var rx = new TelemetryReceiver(0) { Recorder = rec };
             rx.HandleSafely(Datagram(1, 1));
-            rx.HandleSafely(Datagram(1, 2, format: 2023).Concat(new byte[8]).ToArray());
+            var newer = Datagram(1, 2, format: 2023).Concat(new byte[8]).ToArray();
+            newer[6] = 1; // 2023 keeps the id at 6: a wanted one, so only the format rule can reject it
+            rx.HandleSafely(newer);
         }
 
         var read = RaceRecorder.Read(new MemoryStream(stream.ToArray()));
