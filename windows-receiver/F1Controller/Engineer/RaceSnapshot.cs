@@ -30,4 +30,5 @@ public sealed record RaceSnapshot(
     byte PitLatestLap = 0,
     byte PitRejoin = 0,     // predicted position after a stop now, 0 = none
     CarTyre TyreAhead = default,
-    CarTyre TyreBehind = default);
+    CarTyre TyreBehind = default,
+    Field? Field = null);   // every car; changes with the next packet, so read it only while handling this snapshot

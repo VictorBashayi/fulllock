@@ -291,7 +291,15 @@ public sealed class RaceTracker
     {
         if (playerIdx < 0 || playerIdx >= MaxCars || position == 0) return null;
         int other = FindByPosition(ahead ? position - 1 : position + 1);
-        if (other < 0) return null;
+        return other < 0 ? null : GapBetween(playerIdx, other, ahead);
+    }
+
+    /// <summary>Gap in ms to any other car, either way; null when it's further than the history reaches.</summary>
+    public int? GapTo(int playerIdx, int other) => playerIdx < 0 || playerIdx >= MaxCars || other < 0 || other >= MaxCars ? null
+        : GapBetween(playerIdx, other, _positions[other] < _positions[playerIdx]);
+
+    private int? GapBetween(int playerIdx, int other, bool ahead)
+    {
 
         var me = _cars[playerIdx];
         var them = _cars[other];

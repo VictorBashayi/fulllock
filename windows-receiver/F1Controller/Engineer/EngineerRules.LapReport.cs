@@ -99,7 +99,7 @@ public sealed partial class EngineerRules
     }
 
     /// <summary>Lap time to the tenth, e.g. 79930 ms → "1:19.9".</summary>
-    private static string FormatTenths(uint ms)
+    internal static string FormatTenths(uint ms)
     {
         uint tenths = (ms + 50) / 100;
         return string.Create(CultureInfo.InvariantCulture, $"{tenths / 600}:{tenths % 600 / 10:00}.{tenths % 10}");

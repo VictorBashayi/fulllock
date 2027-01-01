@@ -117,6 +117,7 @@ public sealed class TelemetryReceiver : IDisposable
     private sbyte _fiaFlag = -1;
     private Damage _damage;
     private readonly CarTyre[] _carTyres = new CarTyre[22];
+    private readonly Field _field;
     private byte? _ersPercent;  // null until a car status packet has arrived
     private readonly List<GameEvent> _pendingEvents = new();
 
@@ -135,6 +136,7 @@ public sealed class TelemetryReceiver : IDisposable
         _pbs = pbs;
         _laps = laps;
         _race.OnPlayerLapCompleted += OnLapCompleted;
+        _field = new Field { GapTo = other => _race.GapTo(_field!.Me, other) };
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -198,7 +200,10 @@ public sealed class TelemetryReceiver : IDisposable
         }
 
         if (format == 2021)
+        {
             Recorder?.Record(packetId, buffer, _clock.ElapsedMilliseconds);
+            _field.Keep(packetId, buffer, playerCarIndex);
+        }
 
         if (packetId == PacketIdCarTelemetry)
         {
@@ -320,7 +325,7 @@ public sealed class TelemetryReceiver : IDisposable
                     session?.Weather ?? 0, session?.RainInMinutes,
                     session?.SafetyCar ?? 0, _fiaFlag, _damage, events, _ersPercent,
                     session?.PitIdealLap ?? 0, session?.PitLatestLap ?? 0, session?.PitRejoin ?? 0,
-                    TyreOf(race.Timing.CarAheadIdx), TyreOf(race.Timing.CarBehindIdx)));
+                    TyreOf(race.Timing.CarAheadIdx), TyreOf(race.Timing.CarBehindIdx), _field));
             }
         }
     }

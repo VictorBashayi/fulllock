@@ -10,15 +10,25 @@ public enum Topic : byte
     Gap = 1, Catching = 2, Position = 3, LapsLeft = 4, Tyres = 5, TyreTemps = 6, TyreAge = 7, LastLap = 8,
     BestLap = 9, SectorLoss = 10, Fuel = 11, Battery = 12, Flags = 13, Rain = 14, Damage = 15, Summary = 16,
     PitWindow = 17, PitRejoin = 18, CarTyres = 19, Penalties = 20,
+    CarReport = 21, CarPace = 22, CarSectors = 23, CarBattery = 24, Stops = 25, CarPenalties = 26, CarDamage = 27,
+    CarBest = 28, FastestLap = 29, FieldTyres = 30, StopsAhead = 31, Undercut = 32, NextTyre = 33, Delta = 34,
+    SectorTimes = 35, BestSectors = 36, Places = 37, Brakes = 38, Engine = 39, TrackTemp = 40, Drs = 41,
+    CarsRunning = 42, LapValid = 43, Pressures = 44, Traffic = 45, Pace = 46, PitTime = 47,
 }
 
-public enum Target : byte { None = 0, Ahead = 1, Behind = 2, FrontLeft = 3, FrontRight = 4, RearLeft = 5, RearRight = 6 }
+/// <summary>P1 to P22 are PositionBase + 1 to 22; a driver is DriverBase + the game's driver id.</summary>
+public enum Target : byte
+{
+    None = 0, Ahead = 1, Behind = 2, FrontLeft = 3, FrontRight = 4, RearLeft = 5, RearRight = 6,
+    Leader = 7, Teammate = 8, PositionBase = 32, DriverBase = 64,
+}
 
 /// <summary>What the engineer says to one question, from the latest snapshot. Never guesses a missing value.</summary>
-public static class EngineerAnswers
+public static partial class EngineerAnswers
 {
     public const string NoData = "No race data right now.";
     private const string NoTyres = "I don't have the tyre data.";
+    private const string LeadingNobodyAhead = "You're leading, nobody ahead.";
     private const string NoGap = "I don't have that gap.";
     private const int WorthSayingMs = 50;  // under 0.05 rounds to nothing
 
@@ -26,6 +36,8 @@ public static class EngineerAnswers
 
     public static string Answer(Question q, RaceSnapshot s, GapTrend trend) => (Topic)q.Topic switch
     {
+        // Any car that isn't simply the next one up or down the road
+        Topic.Gap or Topic.Catching when (Target)q.Target > Target.RearRight || !s.IsRace && s.Field != null => AboutCar((Topic)q.Topic, (Target)q.Target, s, trend),
         Topic.Gap => Gap((Target)q.Target, s),
         Topic.Catching => Catching((Target)q.Target, s, trend),
         Topic.Position => s.Race.Timing.Position == 0 ? NoData : $"P{s.Race.Timing.Position}.",
@@ -35,7 +47,7 @@ public static class EngineerAnswers
         Topic.TyreAge => HasCarStatus(s.Race) ? $"{Laps(s.Race.TyreAgeLaps)} old." : NoTyres,
         Topic.LastLap => LapTime(s.Race.Timing.LastLapMs),
         Topic.BestLap => LapTime(s.Race.Timing.BestLapMs),
-        Topic.SectorLoss => SectorLoss(s.Race.Timing),
+        Topic.SectorLoss => SectorLoss(s),
         Topic.Fuel => Fuel(s.Race),
         Topic.Battery => s.ErsPercent is byte ers ? $"Battery at {ers} percent." : "I don't have the battery level.",
         Topic.Flags => Flags(s),
@@ -44,7 +56,15 @@ public static class EngineerAnswers
         Topic.Summary => Summary(s),
         Topic.PitWindow => PitWindow(s),
         Topic.PitRejoin => PitRejoin(s),
-        Topic.CarTyres => CarTyres((Target)q.Target, s),
+        Topic.CarTyres when s.Field == null => CarTyres((Target)q.Target, s),
+        Topic.Stops when (Target)q.Target == Target.None => AboutRace(Topic.Stops, Target.None, s),
+        Topic.CarTyres or (>= Topic.CarReport and <= Topic.CarBest) or Topic.Undercut => AboutCar((Topic)q.Topic, (Target)q.Target, s, trend),
+        Topic.Delta => Delta(s),
+        Topic.SectorTimes => SectorTimes(s),
+        Topic.BestSectors => BestSectors(s),
+        Topic.Pace => Pace(s),
+        Topic.LapValid => s.Race.Timing.Position == 0 ? NoData : s.Race.Timing.LapInvalid ? "No, this lap won't count." : "Yes, this lap counts so far.",
+        >= Topic.FastestLap and <= Topic.PitTime => AboutRace((Topic)q.Topic, (Target)q.Target, s),
         Topic.Penalties => Penalties(s.Race.Timing),
         _ => "I can't answer that one yet.",
     };
@@ -165,6 +185,7 @@ public static class EngineerAnswers
     private static string LapsLeft(RaceSnapshot s)
     {
         int lap = s.Race.Timing.CurrentLap, total = s.Race.TotalLaps;
+        if (!s.IsRace && s.Field?.SecondsLeft is int left) return left < 90 ? $"{left} seconds left." : $"{left / 60} minutes left.";
         if (!s.IsRace || total == 0) return "No race distance in this session.";
         if (s.Race.Timing.Finished || lap > total) return "The race is over.";
         if (lap == 0) return NoData;
@@ -202,15 +223,16 @@ public static class EngineerAnswers
 
     private static string LapTime(uint ms) => ms == 0 ? "No lap time yet." : $"{EngineerRules.FormatLap(ms)}.";
 
-    private static string SectorLoss(RaceInfo t)
+    private static string SectorLoss(RaceSnapshot s)
     {
-        if (t.LastS1 == 0 || t.LastS2 == 0 || t.LastS3 == 0 || t.MyBestS1 == 0 || t.MyBestS2 == 0 || t.MyBestS3 == 0)
+        var t = s.Race.Timing;
+        if (LastSectors(s, pitLapsToo: false) is not var (s1, s2, s3) || t.MyBestS1 == 0 || t.MyBestS2 == 0 || t.MyBestS3 == 0)
             return "I need a full lap first.";
         var losses = new[]
             {
-                (Sector: 1, Ms: (long)t.LastS1 - t.MyBestS1),
-                (Sector: 2, Ms: (long)t.LastS2 - t.MyBestS2),
-                (Sector: 3, Ms: (long)t.LastS3 - t.MyBestS3),
+                (Sector: 1, Ms: s1 - t.MyBestS1),
+                (Sector: 2, Ms: s2 - t.MyBestS2),
+                (Sector: 3, Ms: s3 - t.MyBestS3),
             }
             .Where(l => l.Ms >= WorthSayingMs)
             .OrderByDescending(l => l.Ms)
@@ -250,7 +272,7 @@ public static class EngineerAnswers
     };
 
     // Weather 3 and up is rain
-    private static string Rain(RaceSnapshot s) => s.Weather >= 3 ? "It's raining." : s.RainInMinutes switch
+    private static string Rain(RaceSnapshot s) => s.Weather >= 3 ? Raining(s.Field?.DryInMinutes) : s.RainInMinutes switch
     {
         null => "No rain in the forecast.",
         <= 0 => "Rain any minute now.",
@@ -258,7 +280,11 @@ public static class EngineerAnswers
         int minutes => $"Rain in about {minutes} minutes.",
     };
 
-    private static string DamageReport(Damage damage)
+    private static string Raining(int? dryIn) => "It's raining." + (dryIn is int m ? $" Should be dry in about {m} {(m == 1 ? "minute" : "minutes")}." : "");
+
+    private static string DamageReport(Damage damage) => DamageList(damage) is string list ? list + "." : "No damage.";
+
+    private static string? DamageList(Damage damage)
     {
         var parts = EngineerRules.DamageParts(damage)
             .Select((pct, i) => (Name: EngineerRules.DamageNames[i], Pct: pct))
@@ -266,7 +292,7 @@ public static class EngineerAnswers
             .OrderByDescending(p => p.Pct)
             .Select((p, n) => $"{(n == 0 ? p.Name : p.Name.ToLowerInvariant())} {p.Pct} percent")
             .ToList();
-        return parts.Count == 0 ? "No damage." : string.Join(", ", parts) + ".";
+        return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
     private static string Summary(RaceSnapshot s)
