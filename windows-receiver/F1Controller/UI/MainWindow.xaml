@@ -156,6 +156,16 @@
                 <StackPanel x:Name="Pair" Visibility="Collapsed" Margin="32,26">
                     <TextBlock Style="{StaticResource Title}" Text="Pair a phone"/>
                     <TextBlock Style="{StaticResource Sub}" Margin="0,2,0,28" Text="Open FullLock on the phone, tap Scan QR and point it here. You do this once per phone."/>
+                    <Border x:Name="PairBlocked" Background="{StaticResource Raised}" CornerRadius="10" Padding="20,16" Margin="0,0,0,28" Visibility="Collapsed">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Open Wi-Fi settings" Click="WifiSettings_Click" VerticalAlignment="Center" Margin="24,0,0,0"/>
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="18" Foreground="{StaticResource Yellow}" Margin="0,0,16,0"/>
+                            <StackPanel AutomationProperties.LiveSetting="Polite">
+                                <TextBlock Text="Windows is blocking your phone" FontSize="16"/>
+                                <TextBlock Style="{StaticResource Sub}" Text="{x:Static ui:StatusText.PublicNetworkHelp}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                     <StackPanel Orientation="Horizontal">
                         <Border CornerRadius="10" Background="#E8E8E8" Padding="6">
                             <Image x:Name="QrImg" Width="228" Height="228" RenderOptions.BitmapScalingMode="NearestNeighbor" AutomationProperties.Name="Pairing QR code"/>

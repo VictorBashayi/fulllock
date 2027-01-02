@@ -90,6 +90,20 @@ public sealed class LapHistory
         return true;
     }
 
+    /// <summary>Change what a saved lap was driven with. False if the lap is no longer in the list.</summary>
+    public bool SetWith(sbyte trackId, bool wet, Lap lap, DrivenWith with)
+    {
+        lock (_lock)
+        {
+            int at = _laps.TryGetValue(Key(trackId, wet), out var list) && list is not null ? list.IndexOf(lap) : -1;
+            if (at < 0) return false;
+            list![at] = lap with { With = with };
+            Save();
+        }
+        Changed?.Invoke(trackId);
+        return true;
+    }
+
     /// <summary>Copy of a track's dry and wet top laps (fastest first).</summary>
     public TrackLaps Get(sbyte trackId)
     {

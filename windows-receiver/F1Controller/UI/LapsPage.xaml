@@ -23,10 +23,17 @@
                                     Width="{Binding Bar, Converter={x:Static ui:LapsPage.ShortBarWidth}}"/>
                             <TextBlock Text="{Binding Gap}" FontSize="13" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                         </StackPanel>
-                    <StackPanel x:Name="WithCell" Grid.Column="3" Orientation="Horizontal" Width="100">
-                        <TextBlock x:Name="WithIcon" Style="{StaticResource Icon}" Width="22"/>
-                        <TextBlock x:Name="WithText" Text="{Binding With}" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <Border x:Name="WithCell" Grid.Column="3" Width="128">
+                        <Button x:Name="WithButton" Style="{StaticResource Quiet}" Height="30" Padding="8,0" Margin="-8,0,0,0" HorizontalAlignment="Left"
+                                Click="With_Click" ToolTip="Change what this lap was driven with"
+                                AutomationProperties.Name="{Binding With, StringFormat=Driven with {0}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="WithIcon" Style="{StaticResource Icon}" Width="22"/>
+                                <TextBlock x:Name="WithText" Text="{Binding With}" VerticalAlignment="Center"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Foreground="{StaticResource Faint}" Margin="8,1,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </Border>
                     <TextBlock x:Name="DateCell" Grid.Column="4" Width="92" Text="{Binding Date}" FontSize="13" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
                     <TextBlock x:Name="T1" Grid.Column="5" Text="{Binding S1}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
                     <TextBlock x:Name="T2" Grid.Column="6" Text="{Binding S2}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
@@ -46,7 +53,7 @@
                 <DataTrigger Binding="{Binding With}" Value="Gamepad"><Setter TargetName="WithIcon" Property="Text" Value="&#xE7FC;"/></DataTrigger>
                 <DataTrigger Binding="{Binding With}" Value="Unknown">
                     <Setter TargetName="WithIcon" Property="Visibility" Value="Collapsed"/>
-                    <Setter TargetName="WithText" Property="Text" Value="Not saved"/>
+                    <Setter TargetName="WithText" Property="Text" Value="Not set"/>
                     <Setter TargetName="WithText" Property="FontSize" Value="13"/>
                     <Setter TargetName="WithText" Property="Foreground" Value="{StaticResource Faint}"/>
                 </DataTrigger>
@@ -81,7 +88,7 @@
             <TextBlock x:Name="FirstColumn" Style="{StaticResource Label}"/>
             <TextBlock Grid.Column="1" Style="{StaticResource Label}" Text="Time"/>
             <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="Off your best"/>
-            <TextBlock x:Name="DrivenColumn" Grid.Column="3" Width="100" Style="{StaticResource Label}" Text="Driven with"/>
+            <TextBlock x:Name="DrivenColumn" Grid.Column="3" Width="128" Style="{StaticResource Label}" Text="Driven with"/>
             <TextBlock x:Name="DateColumn" Grid.Column="4" Width="92" Style="{StaticResource Label}" Text="Date"/>
             <TextBlock Grid.Column="5" Style="{StaticResource Label}" Text="Sector 1" HorizontalAlignment="Right"/>
             <TextBlock Grid.Column="6" Style="{StaticResource Label}" Text="Sector 2" HorizontalAlignment="Right"/>

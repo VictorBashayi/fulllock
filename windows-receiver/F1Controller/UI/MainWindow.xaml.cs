@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using F1Controller.Core;
 using F1Controller.Security;
+using F1Controller.Transport;
 using F1Controller.Validation;
 
 namespace F1Controller.UI;
@@ -54,6 +55,7 @@ public partial class MainWindow : Window
         Home.Attach(engine);
         Home.PairRequested += () => Open(Pair);
         Home.RaceRequested += r => OpenKey(r.Started);
+        Laps.WithChosen += (row, with) => { if (_openKey is sbyte track) engine.TimeTrialLaps.SetWith(track, row.Wet, row.Saved, with); };
         var code = engine.Snapshot.PairCode;
         PairCodeText.Text = PairingCode.Format(code);
         QrImg.Source = QrImage.Render(PairingCode.ToQrText(code));
@@ -135,6 +137,7 @@ public partial class MainWindow : Window
         else if (_pairingOpened && _page == Pair && s.Status is Status.Phone or Status.Pad) { _pairingOpened = false; Open(Home); }
 
         if (_page == Home) { Home.Draw(s, text); return; }
+        PairBlocked.Visibility = s.PhoneBlocked ? Visibility.Visible : Visibility.Collapsed;
         SideArc.Value = s.Steer;
         Side(SideController, SideControllerIcon, text.Controller);
         Side(SideGame, SideGameIcon, text.Game);
@@ -262,6 +265,7 @@ public partial class MainWindow : Window
     }
 
     private void Pair_Click(object sender, RoutedEventArgs e) { _pairingOpened = false; Open(Pair); }
+    private void WifiSettings_Click(object sender, RoutedEventArgs e) => PublicNetwork.OpenSettings();
     private void Engineer_Click(object sender, RoutedEventArgs e) => Open(Engineer);
     private void Settings_Click(object sender, RoutedEventArgs e) => Open(Settings);
     private void Minimise_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

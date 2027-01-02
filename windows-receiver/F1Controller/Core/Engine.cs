@@ -47,7 +47,8 @@ public sealed class Engine : IDisposable
     private short _padSteer;
     private byte _padThrottle, _padBrake;
 
-    private volatile string? _processWarning;
+    private volatile bool _networkBlocksPhone;
+    private volatile string? _processWarning; // set while DS4Windows or JoyShockMapper runs
     private string? _oneOff;
     private long _oneOffAt;
 
@@ -113,6 +114,7 @@ public sealed class Engine : IDisposable
 
         Track(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
         Track(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
+        Track(new Timer(_ => CheckNetwork(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30)));
 
         _readerTask = _reader.RunAsync(token);
         var tasks = new List<Task>
@@ -165,7 +167,8 @@ public sealed class Engine : IDisposable
                 LastingWarning: _processWarning
                     ?? (_guard == null && !_options.NoVigem && padConnected ? "Install HidHide" : null),
                 OneOffWarning: _oneOff,
-                OneOffAge: _oneOff == null ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(Interlocked.Read(ref _oneOffAt)));
+                OneOffAge: _oneOff == null ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(Interlocked.Read(ref _oneOffAt)),
+                NetworkBlocksPhone: _networkBlocksPhone);
 
             bool receiving = _receiver.IsReceiving;
             var diag = new Diagnostics(
@@ -176,7 +179,11 @@ public sealed class Engine : IDisposable
     }
 
     // A connected DS4 always drives; see OnPhonePacket
-    private DrivenWith Driving => _reader.IsConnected ? DrivenWith.Gamepad : _receiver.IsReceiving ? DrivenWith.Phone : DrivenWith.Unknown;
+    private DrivenWith Driving => DrivenBy(_reader.IsConnected, _receiver.IsReceiving, _processWarning != null);
+
+    /// <summary>A pad steering through DS4Windows instead of FullLock is still a gamepad.</summary>
+    internal static DrivenWith DrivenBy(bool pad, bool phone, bool padMapper) =>
+        pad ? DrivenWith.Gamepad : phone ? DrivenWith.Phone : padMapper ? DrivenWith.Gamepad : DrivenWith.Unknown;
 
     public RaceStore Races => _races;
     public LapHistory TimeTrialLaps => _lapHistory;
@@ -249,6 +256,9 @@ public sealed class Engine : IDisposable
             _padSteer = 0; _padThrottle = 0; _padBrake = 0;
         }
     }
+
+    // Only while nothing steers: reading the firewall rules takes a while, and a phone that gets through isn't blocked
+    private void CheckNetwork() => _networkBlocksPhone = !_reader.IsConnected && !_receiver.IsReceiving && PublicNetwork.BlocksPhone();
 
     private void CheckProcesses()
     {

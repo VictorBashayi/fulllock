@@ -7,7 +7,8 @@ public sealed record AskedRow(string Question, string Answer);
 
 /// <summary>One line of the lap table. Bar is 0 to 1; Section is a label above the row, usually empty.</summary>
 public sealed record LapRow(string N, string Time, bool Best, double Bar, string Gap, string Date,
-    string S1, string S2, string S3, bool BestS1, bool BestS2, bool BestS3, IReadOnlyList<AskedRow> Asked, string Section = "", DrivenWith With = DrivenWith.Unknown);
+    string S1, string S2, string S3, bool BestS1, bool BestS2, bool BestS3, IReadOnlyList<AskedRow> Asked, string Section = "", DrivenWith With = DrivenWith.Unknown,
+    LapHistory.Lap Saved = default, bool Wet = false);
 
 /// <summary>A race, or a track's Time Trial laps, worked out for the lap table.</summary>
 public sealed record LapsView(string Title, string Detail, string BestLap, string BestSectors, string FirstColumn, bool HasDates,
@@ -90,7 +91,7 @@ public sealed record LapsView(string Title, string Detail, string BestLap, strin
                 rows.Add(new LapRow((i + 1).ToString(CultureInfo.InvariantCulture), Time(l.Ms), i == 0, (double)off / scale,
                     i == 0 ? "Best lap" : "+" + (off / 1000.0).ToString("0.000", CultureInfo.InvariantCulture),
                     l.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture), Sector(l.S1), Sector(l.S2), Sector(S3(l)),
-                    l.S1 > 0 && l.S1 == s1, l.S2 > 0 && l.S2 == s2, S3(l) > 0 && S3(l) == s3, [], both && i == 0 ? name : "", l.With));
+                    l.S1 > 0 && l.S1 == s1, l.S2 > 0 && l.S2 == s2, S3(l) > 0 && S3(l) == s3, [], both && i == 0 ? name : "", l.With, l, name == "Wet"));
             }
         }
         var main = track.Dry.Count > 0 ? track.Dry : track.Wet;

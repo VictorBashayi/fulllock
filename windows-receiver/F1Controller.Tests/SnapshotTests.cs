@@ -130,4 +130,22 @@ public class SnapshotTests
         Assert.Equal(0.2f, s.Curve);
         Assert.Equal("K7QM2XPA9D", s.PairCode);
     }
+
+    [Theory]
+    [InlineData(false, false, true)]   // waiting
+    [InlineData(true, false, false)]   // the phone got through
+    [InlineData(false, true, false)]   // a pad needs no network
+    public void BlockedPhoneOnlyMattersWhileNothingSteers(bool phone, bool pad, bool blocked) =>
+        Assert.Equal(blocked, From(In() with { NetworkBlocksPhone = true, PhoneReceiving = phone, PadConnected = pad }).PhoneBlocked);
+
+    [Fact]
+    public void BlockedPhoneSaysWhatToDoEvenAfterALostSignal()
+    {
+        foreach (var i in new[] { In(), In() with { PairedBefore = false }, In() with { PhoneSeen = true, LastDriver = Source.Phone } })
+        {
+            var text = StatusText.For(From(i with { NetworkBlocksPhone = true }), new(GameStatus.NotSeen, 0));
+            Assert.Equal("Windows is blocking your phone", text.Title);
+            Assert.Equal(new Check(CheckState.Problem, "Phone", "Blocked"), text.Controller);
+        }
+    }
 }

@@ -24,14 +24,15 @@ public readonly record struct SnapshotInputs(
     bool PhoneReceiving, bool PhoneSeen,
     bool PairedBefore, Source LastDriver,
     short Steer, byte Throttle, byte Brake,
-    string? LastingWarning, string? OneOffWarning, TimeSpan OneOffAge);
+    string? LastingWarning, string? OneOffWarning, TimeSpan OneOffAge,
+    bool NetworkBlocksPhone = false);
 
 /// <summary>One immutable picture of FullLock's state, drawn by the window and printed by the status line.</summary>
 public sealed record Snapshot(
     Status Status, Source Rows, string? Warning,
     double Steer, double Throttle, double Brake,
     byte? PadBattery, float LockDeg, float DeadzoneDeg, float Curve,
-    string PairCode, Diagnostics Diag)
+    string PairCode, Diagnostics Diag, bool PhoneBlocked = false)
 {
     public static readonly TimeSpan OneOffLifetime = TimeSpan.FromSeconds(10);
 
@@ -63,6 +64,7 @@ public sealed record Snapshot(
             live ? i.Throttle / 255.0 : 0,
             live ? i.Brake / 255.0 : 0,
             i.PadConnected ? i.PadBattery : null,
-            s.LockDeg, s.DeadzoneDeg, s.Curve, pairCode, d);
+            s.LockDeg, s.DeadzoneDeg, s.Curve, pairCode, d,
+            i.NetworkBlocksPhone && !i.PadConnected && status is (Status.Pairing or Status.Waiting or Status.SignalLost));
     }
 }

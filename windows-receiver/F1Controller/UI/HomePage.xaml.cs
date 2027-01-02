@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using F1Controller.Core;
+using F1Controller.Transport;
 using F1Controller.Validation;
 
 namespace F1Controller.UI;
@@ -48,6 +49,7 @@ public partial class HomePage : UserControl
 
         (string? label, _action) = s.Status switch
         {
+            _ when s.PhoneBlocked => ("Open Wi-Fi settings", PublicNetwork.OpenSettings),
             Status.DriverMissing => ("Get ViGEmBus", Drivers.OpenViGEmBusPage),
             Status.Pairing => ("Show pair code", () => PairRequested?.Invoke()),
             _ => ((string?)null, (Action?)null),

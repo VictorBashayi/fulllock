@@ -107,4 +107,34 @@ public class LapHistoryTests : IDisposable
         Assert.False(laps.TryRecord(5, false, 90000, 0, 0));
         Assert.Equal(11, changed.Count);
     }
+
+    [Fact]
+    public void ChangingWhatALapWasDrivenWithIsSavedAndLeavesTheRest()
+    {
+        var path = Path.Combine(_dir, "laps.json");
+        var laps = new LapHistory(path);
+        laps.TryRecord(5, false, 76000, 1, 2);
+        laps.TryRecord(5, false, 77000, 1, 2, DrivenWith.Phone);
+        laps.TryRecord(5, true, 76000, 1, 2);
+        sbyte? changed = null;
+        laps.Changed += t => changed = t;
+
+        var lap = laps.Get(5).Dry[0];
+        Assert.True(laps.SetWith(5, false, lap, DrivenWith.Gamepad));
+        Assert.False(laps.SetWith(5, false, lap, DrivenWith.Phone)); // that lap isn't there any more
+
+        Assert.Equal((sbyte)5, changed);
+        var read = new LapHistory(path).Get(5);
+        Assert.Equal([DrivenWith.Gamepad, DrivenWith.Phone], read.Dry.Select(l => l.With));
+        Assert.Equal([76000u, 77000u], read.Dry.Select(l => l.Ms));
+        Assert.Equal(DrivenWith.Unknown, Assert.Single(read.Wet).With);
+    }
+
+    [Theory]
+    [InlineData(true, true, false, DrivenWith.Gamepad)]
+    [InlineData(false, true, true, DrivenWith.Phone)]
+    [InlineData(false, false, true, DrivenWith.Gamepad)] // DS4Windows
+    [InlineData(false, false, false, DrivenWith.Unknown)]
+    public void DrivenByPadPhoneOrDs4Windows(bool pad, bool phone, bool mapper, DrivenWith expected) =>
+        Assert.Equal(expected, F1Controller.Core.Engine.DrivenBy(pad, phone, mapper));
 }
