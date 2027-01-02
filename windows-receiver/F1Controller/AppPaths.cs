@@ -18,6 +18,8 @@ public sealed class AppPaths(string roamingDir, string localDir, string exeDir)
     public string PairingFile => Path.Combine(roamingDir, "pairing.json");
     public string PbFile => Path.Combine(roamingDir, "pbs.json");
     public string LapsFile => Path.Combine(roamingDir, "laps.json");
+    public string RacesDir => Path.Combine(roamingDir, "races");
+    public string WindowSettingsFile => Path.Combine(roamingDir, "window.json");
     public string LogsDir => Path.Combine(localDir, "logs");
     public string HidHideStateFile => Path.Combine(localDir, "hidhide-state.json");
 

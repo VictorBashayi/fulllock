@@ -128,6 +128,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.CAR_PACE, Target.AHEAD) to listOf("what's his pace", "pace of guy ahead"),
     ask(Topic.CAR_PACE, Target.BEHIND) to listOf("pace of guy behind"),
     ask(Topic.CAR_BATTERY, Target.BEHIND) to listOf("ers of guy behind"),
+    ask(Topic.CAR_SECTORS, Target.LEADER) to listOf("which sector am i faster than the leader"),
     ask(Topic.CAR_SECTORS, Target.AHEAD) to listOf("where am i losing time to him"),
     ask(Topic.CAR_REPORT, Target.AHEAD) to listOf("where are they", "how are they doing", "who's ahead", "how is he doing", "update on guy ahead"),
     ask(Topic.CAR_REPORT, Target.LEADER) to listOf("who's in the lead"),
@@ -165,6 +166,31 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
 )
 
 class QuestionParserTest {
+    /** The PC window's Engineer page (MainWindow.xaml) tells people these work. */
+    @Test
+    fun everyExampleOnThePcWindowIsUnderstood() {
+        for (q in listOf(
+            "gap to the car ahead",
+            "am i catching him",
+            "am i being caught",
+            "how are my tyres",
+            "how hot is my rear right tyre",
+            "do i have enough fuel to finish",
+            "am i pitting this lap",
+            "has the car ahead pitted",
+            "what tyres is the guy ahead on",
+            "where am i losing time",
+            "where am i gaining time",
+            "best lap",
+            "what's my position",
+            "how many laps left",
+            "any penalties",
+            "any damage",
+            "battery of the car behind",
+            "is it going to rain",
+        )) assertTrue(q, QuestionParser().parse(q) is Heard.Ask)
+    }
+
     @Test fun sentences() {
         val wrong = cases.flatMap { (want, texts) ->
             texts.mapNotNull { t ->

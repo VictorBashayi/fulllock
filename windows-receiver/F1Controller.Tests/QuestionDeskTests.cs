@@ -124,7 +124,9 @@ public class QuestionDeskTests
         var answering = Task.Run(() => desk.OnSnapshot(Snapshots.Make()));
         Assert.True(sending.Wait(5000));
 
-        Assert.True(Task.Run(() => desk.Ask(Position(2))).Wait(1000));   // the control receive loop
+        var asking = new Thread(() => desk.Ask(Position(2)));   // the control receive loop; its own thread, as a busy pool can start a task late
+        asking.Start();
+        Assert.True(asking.Join(1000));
         var disposing = Task.Run(desk.Dispose);
         Assert.False(disposing.Wait(200));
         gate.Set();

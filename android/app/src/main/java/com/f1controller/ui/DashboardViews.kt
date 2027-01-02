@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,7 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
@@ -44,8 +47,8 @@ internal fun InfoStrip(race: UdpTransport.RaceState) {
             .clip(shape)
             .background(Color(0xFF0D1A22))
             .border(1.dp, Palette.Cyan.copy(alpha = 0.33f), shape)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp), // tight, so the delta fits at "LAP 12/71"
         verticalAlignment = Alignment.CenterVertically
     ) {
         val lap = if (race.totalLaps > 0) "LAP ${race.currentLap}/${race.totalLaps}" else "LAP ${race.currentLap}"
@@ -69,7 +72,7 @@ private fun StripText(text: String, color: Color = Palette.Text) {
 internal fun PbView(currentTrack: Int, pbs: List<TrackPb>) {
     Card(Modifier.width(240.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("PERSONAL BESTS · TIME TRIAL")
+            Label("TIME TRIAL BESTS")
             if (pbs.isEmpty()) {
                 Text("No Time Trial PBs yet", fontFamily = Condensed, fontSize = 13.sp, color = Palette.TextDim)
                 return@Column
@@ -78,56 +81,58 @@ internal fun PbView(currentTrack: Int, pbs: List<TrackPb>) {
             if (current != null) {
                 Text(TrackNames.short(current.trackId).uppercase(), fontFamily = Condensed, fontSize = 15.sp,
                     color = Palette.Cyan, maxLines = 1)
-                PbLapRow("DRY", current.dryMs, current.dryS1, current.dryS2)
-                PbLapRow("WET", current.wetMs, current.wetS1, current.wetS2)
+                if (current.dryMs > 0) PbLapRow("DRY", current.dryMs, current.dryS1, current.dryS2)
+                if (current.wetMs > 0) PbLapRow("WET", current.wetMs, current.wetS1, current.wetS2)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.PanelBorder))
             } else if (currentTrack >= 0) {
                 Label("${TrackNames.short(currentTrack).uppercase()} · NO PB YET")
             }
-            if (pbs.any { it.trackId != currentTrack })
-                PbListRow("", "DRY", "WET", Palette.TextDim)
             Column(
                 Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 for (t in pbs) if (t.trackId != currentTrack) {
-                    PbListRow(TrackNames.short(t.trackId), formatLap(t.dryMs), formatLap(t.wetMs), Palette.Text)
+                    val name = TrackNames.short(t.trackId)
+                    if (t.dryMs > 0) PbListRow(name, formatLap(t.dryMs))
+                    if (t.wetMs > 0) PbListRow("$name wet", formatLap(t.wetMs))
                 }
             }
         }
     }
 }
 
-/** Track name, then dry and wet times in fixed-width right-aligned columns (header uses the same). */
+/** One time per row: the card can be too narrow for a name beside both a dry and a wet time. */
 @Composable
-private fun PbListRow(name: String, dry: String, wet: String, color: Color) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(name, fontFamily = Mono, fontSize = 11.sp, color = color, maxLines = 1, modifier = Modifier.weight(1f))
-        Text(dry, fontFamily = Mono, fontSize = 11.sp, color = color, maxLines = 1,
-            textAlign = TextAlign.End, modifier = Modifier.width(60.dp))
-        Text(wet, fontFamily = Mono, fontSize = 11.sp, color = color, maxLines = 1,
-            textAlign = TextAlign.End, modifier = Modifier.width(60.dp))
+private fun PbListRow(name: String, time: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, fontFamily = Condensed, fontSize = 13.sp, color = Palette.Text, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(time, fontFamily = Mono, fontSize = 11.sp, color = Palette.Text, maxLines = 1, softWrap = false)
     }
 }
 
-/** "DRY 1:26.839" over "S1 28.1  S2 31.0  S3 27.7" (sectors "—" when not recorded). */
+/** "DRY 1:26.364" over "S1 27.877  S3 21.306" and "S2 1:05.058 (37.181)", which needs a line to itself. */
 @Composable
 private fun PbLapRow(label: String, ms: Long, s1: Int, s2: Int) {
     Column {
         TimingRow(label, formatLap(ms))
-        val sectors = if (ms > 0 && s1 > 0 && s2 > 0)
-            "S1 ${formatSplit(s1.toLong())}  S2 ${s2Split(s1, s2)}  S3 %.1f".format((ms - s1 - s2) / 1000f)
-        else "S1 —  S2 —  S3 —"
-        Text(sectors, fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
+        if (s1 > 0 && s2 > 0) {
+            SectorText("S1 ${formatSplit(s1.toLong())}  S3 ${formatSplit(ms - s1 - s2)}")
+            SectorText("S2 ${s2Split(s1, s2)} ${s2Alone(s1, s2)}")
+        } else SectorText("S1 —  S2 —  S3 —")
     }
 }
+
+@Composable
+private fun SectorText(text: String) =
+    Text(text, fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
 
 /** Current lap, delta to best, sector bars, last/best, gaps to the cars around. */
 @Composable
 internal fun TimingView(race: UdpTransport.RaceState?) {
     if (race == null) return Waiting()
     Card(Modifier.width(240.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Label(if (race.lapInvalid) "LAP (INVALID)" else "CURRENT LAP")
@@ -142,9 +147,11 @@ internal fun TimingView(race: UdpTransport.RaceState?) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectorBar("S1", race.s1Ms, race.s1Status, Modifier.weight(1f))
-                SectorBar("S2", race.s2Ms, race.s2Status, Modifier.weight(1f), label = "S2 ${s2Split(race.s1Ms, race.s2Ms)}")
-                SectorBar("S3", 0, 0, Modifier.weight(1f))
+                // As wide as their text: "S1 27.877", "S2 1:05.058", "S3 —"
+                SectorBar("S1", race.s1Ms, race.s1Status, Modifier.weight(9f))
+                SectorBar("S2", race.s2Ms, race.s2Status, Modifier.weight(11f),
+                    label = "S2 ${s2Split(race.s1Ms, race.s2Ms)}", under = s2Alone(race.s1Ms, race.s2Ms))
+                SectorBar("S3", 0, 0, Modifier.weight(5f))
             }
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -175,7 +182,8 @@ internal fun TimingView(race: UdpTransport.RaceState?) {
 @Composable
 private fun SectorBar(
     name: String, ms: Int, status: Int, modifier: Modifier,
-    label: String = if (ms > 0) "$name %.3f".format(ms / 1000f) else "$name —"
+    label: String = if (ms > 0) "$name %.3f".format(ms / 1000f) else "$name —",
+    under: String = ""
 ) {
     val color = when (status) {
         3 -> Purple
@@ -185,8 +193,8 @@ private fun SectorBar(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(color))
-        Text(label,
-            fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
+        SectorText(label)
+        if (under.isNotEmpty()) SectorText(under)
     }
 }
 
@@ -195,8 +203,8 @@ private fun pbText(ms: Long) = if (ms > 0) formatLap(ms) else "—"
 @Composable
 private fun TimingRow(label: String, value: String, color: Color = Palette.Text) {
     Row {
-        Text("$label ", fontFamily = Mono, fontSize = 11.sp, color = Palette.TextDim)
-        Text(value, fontFamily = Mono, fontSize = 11.sp, color = color)
+        Text("$label ", fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
+        Text(value, fontFamily = Mono, fontSize = 10.sp, color = color, maxLines = 1)
     }
 }
 
@@ -217,8 +225,11 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
             .clip(shape)
             .background(Color(0xFF0D161D))
             .border(1.dp, Palette.PanelBorder, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) { content() }
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        // Material's 24 sp lines push the last rows out of the card when the radio button takes its share of the height
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified), content)
+    }
 }
 
 @Composable

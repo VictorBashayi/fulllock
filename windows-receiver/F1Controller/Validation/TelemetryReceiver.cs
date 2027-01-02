@@ -83,6 +83,14 @@ public sealed class TelemetryReceiver : IDisposable
     public RaceRecorder? Recorder { get; set; }
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    private long _lastPacketAt;
+    /// <summary>Stopwatch timestamp of the last game packet; 0 if none has arrived.</summary>
+    public long LastPacketAt => Interlocked.Read(ref _lastPacketAt);
+
+    private volatile bool _portBusy;
+    /// <summary>Another program already listens on the telemetry port, so nothing can arrive.</summary>
+    public bool PortBusy => _portBusy;
+
     private readonly int _port;
     private UdpClient? _client;
 
@@ -130,6 +138,9 @@ public sealed class TelemetryReceiver : IDisposable
     private readonly PbStore? _pbs;
     private readonly LapHistory? _laps;
 
+    /// <summary>What is steering right now, saved with each Time Trial lap.</summary>
+    public Func<DrivenWith>? Driving { get; init; }
+
     public TelemetryReceiver(int port = 20777, PbStore? pbs = null, LapHistory? laps = null)
     {
         _port = port;
@@ -141,7 +152,13 @@ public sealed class TelemetryReceiver : IDisposable
 
     public async Task RunAsync(CancellationToken ct)
     {
-        _client = new UdpClient(_port);
+        try { _client = new UdpClient(_port); }
+        catch (SocketException ex)
+        {
+            _portBusy = true;
+            Console.Error.WriteLine($"[Telemetry] Can't listen on UDP port {_port}: {ex.Message}");
+            return;
+        }
         _client.Client.ReceiveBufferSize = 65536;
         Console.WriteLine($"[Telemetry] Listening for F1 game telemetry on UDP port {_port}...");
 
@@ -193,6 +210,7 @@ public sealed class TelemetryReceiver : IDisposable
         if (!TryParseHeader(buffer, out int format, out byte packetId, out int headerSize, out byte playerCarIndex))
             return;
 
+        Interlocked.Exchange(ref _lastPacketAt, Stopwatch.GetTimestamp());
         if (format != PacketFormat)
         {
             PacketFormat = format;
@@ -341,7 +359,8 @@ public sealed class TelemetryReceiver : IDisposable
             bool wet = _tyreCompound == CompoundFullWet;
             _pbs?.TryRecord(s.TrackId, s.SessionType, wet, lapMs, s1, s2);
             if (s.SessionType == PbStore.TimeTrialSession)
-                _laps?.TryRecord(s.TrackId, wet, lapMs, s1, s2);
+                // shortcut: a lap counts for what finished it; follow the whole lap if people swap mid-lap
+                _laps?.TryRecord(s.TrackId, wet, lapMs, s1, s2, Driving?.Invoke() ?? DrivenWith.Unknown);
         }
     }
 

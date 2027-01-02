@@ -17,8 +17,16 @@ class LapFormatTest {
     }
 
     @Test
+    fun s2AloneLeavesOutS1() {
+        assertEquals("(37.797)", s2Alone(28151, 37797))
+        assertEquals("(1:02.100)", s2Alone(28151, 62100))
+    }
+
+    @Test
     fun splitWithMissingSectorsIsDash() {
         assertEquals("—", s2Split(0, 27522))
         assertEquals("—", s2Split(27062, 0))
+        assertEquals("", s2Alone(0, 27522))
+        assertEquals("", s2Alone(27062, 0))
     }
 }

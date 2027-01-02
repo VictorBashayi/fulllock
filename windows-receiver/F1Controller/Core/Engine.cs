@@ -31,6 +31,8 @@ public sealed class Engine : IDisposable
     private readonly Failsafe _failsafe = new();
     private readonly PbStore _pbStore;
     private readonly LapHistory _lapHistory;
+    private readonly RaceStore _races;
+    private readonly RaceKeeper _raceKeeper;
     private readonly List<IDisposable> _disposables = new();
     private readonly CancellationTokenSource _cts = new(); // never disposed: Dispose can race RunAsync linking to it
 
@@ -45,7 +47,8 @@ public sealed class Engine : IDisposable
     private short _padSteer;
     private byte _padThrottle, _padBrake;
 
-    private volatile string? _processWarning;
+    private volatile bool _networkBlocksPhone;
+    private volatile string? _processWarning; // set while DS4Windows or JoyShockMapper runs
     private string? _oneOff;
     private long _oneOffAt;
 
@@ -70,6 +73,8 @@ public sealed class Engine : IDisposable
         _receiver = new UdpReceiver(options.Port, options.LogTransport, _session);
         _pbStore = new PbStore(paths.PbFile);
         _lapHistory = new LapHistory(paths.LapsFile, _pbStore);
+        _races = new RaceStore(paths.RacesDir);
+        _raceKeeper = new RaceKeeper(_races);
 
         if (options.Validate) Correlation = new CorrelationLogger();
     }
@@ -96,7 +101,7 @@ public sealed class Engine : IDisposable
 
         if (_options.Validate || !_options.NoTelemetry)
         {
-            _telemetry = new TelemetryReceiver(20777, _pbStore, _lapHistory);
+            _telemetry = new TelemetryReceiver(20777, _pbStore, _lapHistory) { Driving = () => Driving };
             if (!_options.NoTelemetry) WireTelemetry(_telemetry);
             if (_options.RecordRace && RaceRecorder.TryOpen(_paths) is { } recorder)
             {
@@ -109,6 +114,7 @@ public sealed class Engine : IDisposable
 
         Track(new Timer(_ => FailsafeTick(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20)));
         Track(new Timer(_ => CheckProcesses(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2)));
+        Track(new Timer(_ => CheckNetwork(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30)));
 
         _readerTask = _reader.RunAsync(token);
         var tasks = new List<Task>
@@ -161,7 +167,8 @@ public sealed class Engine : IDisposable
                 LastingWarning: _processWarning
                     ?? (_guard == null && !_options.NoVigem && padConnected ? "Install HidHide" : null),
                 OneOffWarning: _oneOff,
-                OneOffAge: _oneOff == null ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(Interlocked.Read(ref _oneOffAt)));
+                OneOffAge: _oneOff == null ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(Interlocked.Read(ref _oneOffAt)),
+                NetworkBlocksPhone: _networkBlocksPhone);
 
             bool receiving = _receiver.IsReceiving;
             var diag = new Diagnostics(
@@ -170,6 +177,30 @@ public sealed class Engine : IDisposable
             lock (_settings) return Snapshot.From(inputs, _settings, _pairing.Code, diag);
         }
     }
+
+    // A connected DS4 always drives; see OnPhonePacket
+    private DrivenWith Driving => DrivenBy(_reader.IsConnected, _receiver.IsReceiving, _processWarning != null);
+
+    /// <summary>A pad steering through DS4Windows instead of FullLock is still a gamepad.</summary>
+    internal static DrivenWith DrivenBy(bool pad, bool phone, bool padMapper) =>
+        pad ? DrivenWith.Gamepad : phone ? DrivenWith.Phone : padMapper ? DrivenWith.Gamepad : DrivenWith.Unknown;
+
+    public RaceStore Races => _races;
+    public LapHistory TimeTrialLaps => _lapHistory;
+
+    /// <summary>Whether race data is coming from the game.</summary>
+    public GameLink Game
+    {
+        get
+        {
+            if (_telemetry is not { } t) return new GameLink(_options.NoTelemetry ? GameStatus.Off : GameStatus.NotSeen, 0);
+            if (t.PortBusy) return new GameLink(GameStatus.PortBusy, 0);
+            long at = t.LastPacketAt;
+            if (at == 0) return new GameLink(GameStatus.NotSeen, 0);
+            return new GameLink(Stopwatch.GetElapsedTime(at) < GameSilence ? GameStatus.Sending : GameStatus.Quiet, t.PacketFormat);
+        }
+    }
+    private static readonly TimeSpan GameSilence = TimeSpan.FromSeconds(3);
 
     public void NudgeLock(int steps) => Nudge(s => s.NudgeLock(steps));
     public void NudgeDeadzone(int steps) => Nudge(s => s.NudgeDeadzone(steps));
@@ -226,6 +257,9 @@ public sealed class Engine : IDisposable
         }
     }
 
+    // Only while nothing steers: reading the firewall rules takes a while, and a phone that gets through isn't blocked
+    private void CheckNetwork() => _networkBlocksPhone = !_reader.IsConnected && !_receiver.IsReceiving && PublicNetwork.BlocksPhone();
+
     private void CheckProcesses()
     {
         foreach (var name in new[] { "DS4Windows", "JoyShockMapper" })
@@ -244,10 +278,11 @@ public sealed class Engine : IDisposable
         var callLogWriter = new StreamWriter(_paths.LogFile("engineer_log", "txt"), append: false);
         var callLog = _callLog = new CallLog(callLogWriter);
         // Answers skip the dispatcher: the driver asked, so no spacing, cooldown or pit-lane filter
-        var desk = _desk = new QuestionDesk(call => { radio.Send(call); callLog.Write(call); }, callLog.WriteError);
+        var desk = _desk = new QuestionDesk(call => { radio.Send(call); callLog.Write(call); _raceKeeper.OnAnswer(call.Text); }, callLog.WriteError);
         Track(desk);            // before the log: disposed in this order, so no reply finds it closed
         Track(callLogWriter);
         _receiver.OnQuestion += desk.Ask;
+        _receiver.OnHeard += _raceKeeper.OnHeard; // only stores the words, so the answer finds them
         // Off the receive thread: writing the file must never hold up the controls
         _receiver.OnHeard += text => ThreadPool.QueueUserWorkItem(_ =>
         {
@@ -265,6 +300,7 @@ public sealed class Engine : IDisposable
             callLog.WriteError,
             level: () => _receiver.EngineerLevel,
             log: callLog.WriteNote);
+        telemetry.OnSnapshot += _raceKeeper.OnSnapshot; // first: a question is answered on a lap it knows
         telemetry.OnSnapshot += engineer.OnSnapshot;
         telemetry.OnSnapshot += _desk!.OnSnapshot;
 
@@ -346,6 +382,7 @@ public sealed class Engine : IDisposable
             Quietly(() => Correlation?.Dispose());
             Quietly(() => _telemetry?.Dispose());
             Quietly(_receiver.Dispose);
+            Quietly(_races.Flush);
         }
     }
 
