@@ -31,7 +31,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="FullLock on the PC, with the phone app in front of it: pedals, gears, DRS, ERS and a live steering wheel" width="860">
+  <a href="docs/demo.mp4"><img src="docs/demo.webp" alt="FullLock in a race: the phone tilts and the car turns, the engineer answers a question over the radio, and the ERS button fires" width="860"></a><br>
+  <a href="docs/demo.mp4"><strong>Watch the demo with sound</strong></a> (42 seconds)
 </p>
 
 ## What you get
@@ -44,6 +45,10 @@
 - **DualShock 4 too.** Bank a PS4 pad to steer, by USB or Bluetooth, with its triggers as pedals and rumble from the game.
 
 The game sees an ordinary Xbox 360 controller, so there is nothing to mod.
+
+<p align="center">
+  <img src="docs/hero.png" alt="FullLock on the PC, with the phone app in front of it: pedals, gears, DRS, ERS and a live steering wheel" width="860">
+</p>
 
 <table>
   <tr>
