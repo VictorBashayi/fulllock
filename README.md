@@ -31,8 +31,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.webp" alt="FullLock in a race: the phone tilts and the car turns, the engineer answers a question over the radio, and the ERS button fires" width="860"></a><br>
-  <a href="docs/demo.mp4"><strong>Watch the demo with sound</strong></a> (42 seconds)
+  <a href="https://cdn.jsdelivr.net/gh/VictorBashayi/fulllock@main/docs/demo.mp4"><img src="docs/demo.webp" alt="FullLock in a race: the phone tilts and the car turns, the engineer answers a question over the radio, and the ERS button fires" width="860"></a><br>
+  <a href="https://cdn.jsdelivr.net/gh/VictorBashayi/fulllock@main/docs/demo.mp4"><strong>Watch the demo with sound</strong></a> (42 seconds)
 </p>
 
 ## What you get
