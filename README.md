@@ -39,7 +39,13 @@ You can check the download against `SHA256SUMS.txt` on the release page. A porta
 
 Open **FullLock** from the Start menu. It drives with a DualShock 4 when one is plugged in, and with the phone otherwise.
 
-<img src="docs/window.png" alt="The FullLock window: status, steering, throttle and brake" width="286">
+<img src="docs/window.png" alt="FullLock's home page: live steering, connection checks, DualShock 4 settings and the last race" width="720">
+
+Closing the window leaves FullLock running by the clock, so you keep steering. Click its icon there for a small panel with your connections and laps, or to quit. To make closing the window quit instead, change it under **Settings**.
+
+In F1 2021, FullLock keeps every race you drive: each lap with its sectors, and what you asked the engineer on it. Your fastest Time Trial laps are listed below the races, each marked with what you drove it with: phone or gamepad.
+
+<img src="docs/race.png" alt="A race in FullLock: every lap with its sectors, and the engineer's answers under the lap they were asked on" width="720">
 
 ### Phone
 
@@ -54,7 +60,7 @@ Open **FullLock** from the Start menu. It drives with a DualShock 4 when one is 
 1. Close DS4Windows, Steam Input and any other pad mappers.
 2. Plug the pad in by USB and open **FullLock**.
 3. Hold the pad **flat and still for 1 second** while the window says **Hold still**. Then bank it left or right to steer.
-4. To tune the steering, click **Lock**, **Deadzone** or **Curve** and press ← → (or scroll). Your settings are saved.
+4. To tune the steering, use − and + next to **Lock**, **Deadzone** or **Curve** on the home page (or scroll over them). Your settings are saved.
 
    | Setting | What it does | Keys |
    |---|---|---|
@@ -68,7 +74,7 @@ Pairing stops other people on your Wi-Fi from driving your virtual pad. You do i
 
 1. On first run the PC window shows a QR code and the pair code (`XXXX-XXXX-XX`).
 2. On the phone, the pairing dialog opens by itself when the PC is found. Tap **Scan QR** (the camera permission is asked only then), or type the code. Case and dashes don't matter, and I, L and O are read as 1, 1 and 0.
-3. After pairing, the window shows the code in its **Pair code** row. Click it to show the QR again, for example to pair another phone. Any number of phones can know the code, but only one drives at a time.
+3. After pairing, click **Pair phone** at the top of the window to show the code and QR again, for example to pair another phone. Any number of phones can know the code, but only one drives at a time.
 
 To get a new code, open a Command Prompt and run:
 
@@ -107,7 +113,7 @@ Check the code on the PC window. This message also appears when the PC didn't an
 Setup's firewall rule only allows UDP 5555 and 20777 from the local subnet. Add your own firewall rule for the custom port.
 
 **"ViGEmBus isn't installed".**
-Click **Install** in the window, or run setup again, or install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest), then restart the PC.
+Click **Get ViGEmBus** in the window, or run setup again, or install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest), then restart the PC.
 
 **The steering jumps around or doesn't respond (DualShock 4).**
 Another pad tool, such as DS4Windows, Steam Input or JoyShockMapper, is also using the pad. Close it and restart FullLock.

@@ -8,6 +8,12 @@ public enum Status { DriverMissing, Calibrating, Pad, Phone, SignalLost, Pairing
 /// <summary>An input source, and which row set the window shows (Phone = pair code row, Pad = tuning rows).</summary>
 public enum Source { None, Phone, Pad }
 
+/// <summary>The game's race data: off by option, port taken by another program, never seen this run, seen but silent, or arriving.</summary>
+public enum GameStatus { Off, PortBusy, NotSeen, Quiet, Sending }
+
+/// <summary>Format is the game's telemetry year (2021, 2023 ...), 0 when nothing has arrived.</summary>
+public readonly record struct GameLink(GameStatus Status, int Format);
+
 /// <summary>Numbers for the status line only; the window never shows them.</summary>
 public sealed record Diagnostics(int PacketsPerSecond, double LossPercent, double JitterUs, double SubmitUs, long RejectedPackets, bool PairedThisRun);
 

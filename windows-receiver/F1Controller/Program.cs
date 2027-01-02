@@ -56,49 +56,31 @@ class Program
         if (!instance.IsFirst)
         {
             if (launch == Launch.Headless) { Console.WriteLine("FullLock is already running"); return 3; }
-            FocusRunningCopy();
+            instance.AskFirstToShow();
             return 0;
         }
 
         var options = cmd.Options;
         var guard = options.NoVigem ? null : Pad.PadMode.CreateHidHideGuard(AppPaths.Default, Console.WriteLine);
         using var engine = new Engine(options, AppPaths.Default, CreateVirtualPad, guard);
-        return launch == Launch.Headless ? RunHeadlessAsync(engine).GetAwaiter().GetResult() : RunWindow(engine);
+        return launch == Launch.Headless ? RunHeadlessAsync(engine).GetAwaiter().GetResult() : RunWindow(engine, instance);
     }
 
-    /// <summary>The window owns the lifetime: closing it, logging off or crashing all release the pad and un-hide the DS4.</summary>
-    static int RunWindow(Engine engine)
+    /// <summary>The desktop app owns the lifetime: quitting, logging off or crashing all release the pad and un-hide the DS4.</summary>
+    static int RunWindow(Engine engine, SingleInstance instance)
     {
         using var cts = new CancellationTokenSource();
-        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose };
-        app.SessionEnding += (_, _) => engine.Dispose();
-        app.DispatcherUnhandledException += (_, _) => engine.Dispose();
         AppDomain.CurrentDomain.UnhandledException += (_, _) => engine.Dispose();
+        using var desktop = new UI.Desktop(engine, AppPaths.Default);
+        instance.OnShowRequested(desktop.ShowFromOutside);
 
         var run = Task.Run(() => engine.RunAsync(cts.Token));
-        app.Run(new UI.MainWindow(engine));
+        desktop.Run();
         cts.Cancel();
         engine.Dispose();
         try { run.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { /* already shutting down */ }
         return 0;
     }
-
-    /// <summary>Bring the first FullLock's window forward. By process, not window title: a folder window named "FullLock" would match a title.</summary>
-    static void FocusRunningCopy()
-    {
-        int self = Environment.ProcessId;
-        foreach (var p in Process.GetProcessesByName("FullLock"))
-        {
-            if (p.Id == self || p.MainWindowHandle == IntPtr.Zero) continue;
-            ShowWindow(p.MainWindowHandle, SwRestore);
-            SetForegroundWindow(p.MainWindowHandle);
-            return;
-        }
-    }
-
-    const int SwRestore = 9;
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
     /// <summary>The virtual Xbox 360 pad; throws when ViGEmBus is missing or won't start.</summary>
     internal static XInputController CreateVirtualPad()

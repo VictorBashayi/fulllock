@@ -165,6 +165,31 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
 )
 
 class QuestionParserTest {
+    /** The PC window's Engineer page (MainWindow.xaml) tells people these work. */
+    @Test
+    fun everyExampleOnThePcWindowIsUnderstood() {
+        for (q in listOf(
+            "gap to the car ahead",
+            "am i catching him",
+            "am i being caught",
+            "how are my tyres",
+            "how hot is my rear right tyre",
+            "do i have enough fuel to finish",
+            "am i pitting this lap",
+            "has the car ahead pitted",
+            "what tyres is the guy ahead on",
+            "where am i losing time",
+            "where am i gaining time",
+            "best lap",
+            "what's my position",
+            "how many laps left",
+            "any penalties",
+            "any damage",
+            "battery of the car behind",
+            "is it going to rain",
+        )) assertTrue(q, QuestionParser().parse(q) is Heard.Ask)
+    }
+
     @Test fun sentences() {
         val wrong = cases.flatMap { (want, texts) ->
             texts.mapNotNull { t ->

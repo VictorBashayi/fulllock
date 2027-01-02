@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms> <!-- the tray icon only -->
     <ApplicationIcon>UI/FullLock.ico</ApplicationIcon>
     <RootNamespace>F1Controller</RootNamespace>
     <AssemblyName>FullLock</AssemblyName>
@@ -24,6 +25,8 @@
 
   <ItemGroup>
     <Using Include="System.IO" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
     <Resource Include="UI/FullLock.ico" />
   </ItemGroup>
 

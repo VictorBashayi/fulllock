@@ -6,6 +6,9 @@ using System.Text.Json;
 
 namespace F1Controller.Validation;
 
+/// <summary>What a lap was driven with. Saved as a number, so keep the order. Unknown: an older lap, or neither was connected.</summary>
+public enum DrivenWith { Unknown, Phone, Gamepad }
+
 /// <summary>
 /// Top 10 Time Trial laps per track / dry|wet, fastest first, kept in laps.json.
 /// Same save rules as PbStore: atomic write, a corrupt file is copied to .bad and starts empty,
@@ -15,7 +18,7 @@ public sealed class LapHistory
 {
     public const int MaxLaps = 10;
 
-    public readonly record struct Lap(uint Ms, ushort S1, ushort S2, DateOnly Date);
+    public readonly record struct Lap(uint Ms, ushort S1, ushort S2, DateOnly Date, DrivenWith With = DrivenWith.Unknown);
     public readonly record struct TrackLaps(sbyte TrackId, IReadOnlyList<Lap> Dry, IReadOnlyList<Lap> Wet);
 
     /// <summary>Raised with the track id after a lap enters a list (outside the lock).</summary>
@@ -68,7 +71,7 @@ public sealed class LapHistory
     }
 
     /// <summary>True if the lap entered the top 10 (stored and saved). Unknown track or zero time: false.</summary>
-    public bool TryRecord(sbyte trackId, bool wet, uint ms, ushort s1, ushort s2)
+    public bool TryRecord(sbyte trackId, bool wet, uint ms, ushort s1, ushort s2, DrivenWith with = DrivenWith.Unknown)
     {
         if (trackId < 0 || ms == 0) return false;
         lock (_lock)
@@ -79,7 +82,7 @@ public sealed class LapHistory
             int at = list.FindIndex(l => l.Ms > ms);
             if (at < 0) at = list.Count;
             if (at >= MaxLaps) return false;
-            list.Insert(at, new Lap(ms, s1, s2, DateOnly.FromDateTime(DateTime.Now)));
+            list.Insert(at, new Lap(ms, s1, s2, DateOnly.FromDateTime(DateTime.Now), with));
             if (list.Count > MaxLaps) list.RemoveAt(list.Count - 1);
             Save();
         }

@@ -81,6 +81,27 @@ public class LapHistoryHookTests : IDisposable
     }
 
     [Fact]
+    public void LapRemembersWhatItWasDrivenWithAfterARestart()
+    {
+        var path = Path.Combine(_dir, "laps.json");
+        // A lap from before this was kept still loads
+        File.WriteAllText(path, """{"5/dry":[{"Ms":76000,"S1":1,"S2":2,"Date":"2026-12-25"}]}""");
+        var with = DrivenWith.Phone;
+        using (var rx = new TelemetryReceiver(0, null, new LapHistory(path)) { Driving = () => with })
+        {
+            rx.HandleSafely(StatusPacket(16));
+            CompleteLap(rx, 13, 76204);
+        }
+        with = DrivenWith.Gamepad;
+        using (var rx = new TelemetryReceiver(0, null, new LapHistory(path)) { Driving = () => with })
+        {
+            rx.HandleSafely(StatusPacket(16));
+            CompleteLap(rx, 13, 76100);
+        }
+        Assert.Equal([DrivenWith.Unknown, DrivenWith.Gamepad, DrivenWith.Phone], new LapHistory(path).Get(5).Dry.Select(l => l.With));
+    }
+
+    [Fact]
     public void WetTimeTrialLapGoesIntoWetList()
     {
         var laps = new LapHistory(Path.Combine(_dir, "laps.json"));
