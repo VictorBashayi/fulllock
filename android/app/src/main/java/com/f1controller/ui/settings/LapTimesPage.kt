@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.f1controller.network.LapEntry
@@ -25,6 +26,7 @@ import com.f1controller.network.TrackNames
 import com.f1controller.network.UdpTransport
 import com.f1controller.ui.formatLap
 import com.f1controller.ui.formatSplit
+import com.f1controller.ui.s2Alone
 import com.f1controller.ui.s2Split
 import com.f1controller.ui.theme.Condensed
 import com.f1controller.ui.theme.Palette
@@ -77,12 +79,13 @@ fun RowScope.LapTimesPage(transport: UdpTransport) {
         val best = list.first().ms
         val bestS1 = list.filter { it.s1 > 0 }.minOfOrNull { it.s1 }
         val bestS2 = list.filter { it.s1 > 0 && it.s2 > 0 }.minOfOrNull { it.s1 + it.s2 }
+        val bestS2Alone = list.filter { it.s1 > 0 && it.s2 > 0 }.minOfOrNull { it.s2 }
         val bestS3 = list.map { s3Ms(it.ms, it.s1, it.s2) }.filter { it > 0 }.minOrNull()
         Column(Modifier.verticalScroll(rememberScrollState())) {
             list.forEachIndexed { i, lap ->
                 val s3 = s3Ms(lap.ms, lap.s1, lap.s2)
                 LapRow(i + 1, lap, best, lap.s1 > 0 && lap.s1 == bestS1,
-                    lap.s1 > 0 && lap.s2 > 0 && lap.s1 + lap.s2 == bestS2, s3, s3 > 0 && s3 == bestS3)
+                    lap.s1 > 0 && lap.s2 > 0 && lap.s1 + lap.s2 == bestS2, lap.s2 == bestS2Alone, s3, s3 > 0 && s3 == bestS3)
                 if (i < list.lastIndex) HorizontalDivider(color = Palette.PanelBorder.copy(alpha = 0.5f), thickness = 1.dp)
             }
         }
@@ -133,7 +136,7 @@ private fun Head(text: String, width: Dp, align: TextAlign = TextAlign.End) =
         textAlign = align, modifier = Modifier.width(width))
 
 @Composable
-private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2: Boolean, s3: Long, bestS3: Boolean) {
+private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2: Boolean, bestS2Alone: Boolean, s3: Long, bestS3: Boolean) {
     val first = pos == 1
     Row(
         Modifier
@@ -149,13 +152,17 @@ private fun LapRow(pos: Int, lap: LapEntry, best: Long, bestS1: Boolean, bestS2:
         Cell(if (first) "—" else "+%.3f".format((lap.ms - best) / 1000.0), GapW,
             if (first) Palette.TextDim else Palette.Yellow)
         Cell(if (lap.s1 > 0) formatSplit(lap.s1.toLong()) else "—", SplitW, if (bestS1) Purple else Palette.Text)
-        Cell(s2Split(lap.s1, lap.s2), SplitW, if (bestS2) Purple else Palette.Text)
+        Column {
+            Cell(s2Split(lap.s1, lap.s2), SplitW, if (bestS2) Purple else Palette.Text)
+            val alone = s2Alone(lap.s1, lap.s2)
+            if (alone.isNotEmpty()) Cell(alone, SplitW, if (bestS2Alone) Purple else Palette.TextDim, size = 11.sp)
+        }
         Cell(if (s3 > 0) formatSplit(s3) else "—", SplitW, if (bestS3) Purple else Palette.Text)
         Cell(lap.date.format(ShortDate), DateW, Palette.TextDim)
     }
 }
 
 @Composable
-private fun Cell(text: String, width: Dp, color: Color, align: TextAlign = TextAlign.End) =
-    Text(text, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = color, maxLines = 1, softWrap = false,
+private fun Cell(text: String, width: Dp, color: Color, align: TextAlign = TextAlign.End, size: TextUnit = 12.sp) =
+    Text(text, fontFamily = FontFamily.Monospace, fontSize = size, color = color, maxLines = 1, softWrap = false,
         textAlign = align, modifier = Modifier.width(width))

@@ -14,3 +14,7 @@ internal fun formatSplit(ms: Long): String = formatLap(ms)
 /** Game-style S2: the time on the clock leaving sector 2, i.e. s1 + s2. "—" if either sector is missing. */
 internal fun s2Split(s1: Int, s2: Int): String =
     if (s1 > 0 && s2 > 0) formatSplit(s1.toLong() + s2) else "—"
+
+/** Sector 2 on its own, shown with [s2Split]: "(37.181)". Empty if either sector is missing. */
+internal fun s2Alone(s1: Int, s2: Int): String =
+    if (s1 > 0 && s2 > 0) "(${formatSplit(s2.toLong())})" else ""
