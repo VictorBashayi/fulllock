@@ -27,17 +27,17 @@ public sealed class DiscoveryBeacon
 
     public async Task RunAsync(CancellationToken ct)
     {
-        using var client = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
         var beacon = new byte[ControlPacket.DiscoverySize];
         ControlPacket.WriteDiscovery(beacon, _controlPort);
 
         while (!ct.IsCancellationRequested)
         {
             // Re-read every time: Wi-Fi reconnects and hotspots change the networks
-            foreach (var address in BroadcastAddresses())
+            foreach (var (local, address) in Networks())
             {
                 try
                 {
+                    using var client = Sender(local);
                     await client.SendAsync(beacon, new IPEndPoint(address, ControlPacket.DiscoveryPort), ct);
                 }
                 catch (OperationCanceledException) { return; }
@@ -49,10 +49,16 @@ public sealed class DiscoveryBeacon
         }
     }
 
-    /// <summary>The subnet broadcast address of each IPv4 network on an interface that's up.</summary>
-    private static List<IPAddress> BroadcastAddresses()
+    /// <summary>
+    /// A socket tied to one of the PC's own addresses. Left to choose, Windows sends every beacon out of one
+    /// network when two share a range (a phone hotspot can pick VirtualBox's 192.168.56.x), so the phone hears none.
+    /// </summary>
+    public static UdpClient Sender(IPAddress local) => new(new IPEndPoint(local, 0)) { EnableBroadcast = true };
+
+    /// <summary>The PC's address and the subnet broadcast address on each IPv4 network that's up.</summary>
+    private static List<(IPAddress Local, IPAddress Broadcast)> Networks()
     {
-        var result = new List<IPAddress>();
+        var result = new List<(IPAddress, IPAddress)>();
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (nic.OperationalStatus != OperationalStatus.Up ||
@@ -61,7 +67,7 @@ public sealed class DiscoveryBeacon
             foreach (var addr in nic.GetIPProperties().UnicastAddresses)
             {
                 if (addr.Address.AddressFamily == AddressFamily.InterNetwork && addr.IPv4Mask != null)
-                    result.Add(BroadcastAddress(addr.Address, addr.IPv4Mask));
+                    result.Add((addr.Address, BroadcastAddress(addr.Address, addr.IPv4Mask)));
             }
         }
         return result;

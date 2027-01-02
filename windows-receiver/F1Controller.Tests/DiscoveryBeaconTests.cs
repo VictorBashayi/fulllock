@@ -24,4 +24,12 @@ public class DiscoveryBeaconTests
         Assert.Equal(IPAddress.Parse(expected),
             DiscoveryBeacon.BroadcastAddress(IPAddress.Parse(ip), IPAddress.Parse(mask)));
     }
+
+    [Fact]
+    public void SendsFromTheAddressItIsGiven()
+    {
+        using var sender = DiscoveryBeacon.Sender(IPAddress.Loopback);
+        Assert.Equal(IPAddress.Loopback, ((IPEndPoint)sender.Client.LocalEndPoint!).Address);
+        Assert.True(sender.EnableBroadcast);
+    }
 }
