@@ -20,8 +20,8 @@ public sealed record StatusText(string Title, string Detail, Check Controller, C
             Status.Pad => ("Ready to race", "Your DualShock 4 is steering" + drives),
             Status.Phone => ("Ready to race", "Your phone is steering" + drives),
             Status.SignalLost => ("Signal lost", "The steering stays centred until it's back"),
-            Status.Pairing => ("Pair your phone", "Scan the pair code with the FullLock app, or plug in a DualShock 4"),
-            _ => ("Waiting for your phone", "Open FullLock on it and tap Connect, or plug in a DualShock 4"),
+            Status.Pairing => ("Pair your phone", "Scan the pair code with the FullLock app, or connect a DualShock 4"),
+            _ => ("Waiting for your phone", "Open FullLock on it and tap Connect, or connect a DualShock 4"),
         };
 
         string device = s.Rows == Source.Pad ? "DualShock 4" : "Phone";
