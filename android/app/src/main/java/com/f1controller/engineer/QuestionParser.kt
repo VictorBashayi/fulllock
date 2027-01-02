@@ -309,7 +309,7 @@ class QuestionParser {
         val faster = w.any("faster", "quicker", "slower")
         val timeTo = w.any("losing", "lose", "gaining", "gain", "lost") && "where" in w
         return when {
-            faster && "where" in w || timeTo || fight ||
+            faster && w.any("where", "sector", "sectors") || timeTo || fight ||
                 "sector" in w && w.any("losing", "lose", "gaining") -> about(Topic.CAR_SECTORS, car)
             "who" in w && !w.any("gap", "far", "close") -> about(Topic.CAR_REPORT, car)
             // "can i make it on fuel" is ours whoever is ahead

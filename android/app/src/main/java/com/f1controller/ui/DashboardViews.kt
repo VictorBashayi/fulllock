@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
@@ -129,7 +132,7 @@ private fun SectorText(text: String) =
 internal fun TimingView(race: UdpTransport.RaceState?) {
     if (race == null) return Waiting()
     Card(Modifier.width(240.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Label(if (race.lapInvalid) "LAP (INVALID)" else "CURRENT LAP")
@@ -200,8 +203,8 @@ private fun pbText(ms: Long) = if (ms > 0) formatLap(ms) else "—"
 @Composable
 private fun TimingRow(label: String, value: String, color: Color = Palette.Text) {
     Row {
-        Text("$label ", fontFamily = Mono, fontSize = 11.sp, color = Palette.TextDim)
-        Text(value, fontFamily = Mono, fontSize = 11.sp, color = color)
+        Text("$label ", fontFamily = Mono, fontSize = 10.sp, color = Palette.TextDim, maxLines = 1)
+        Text(value, fontFamily = Mono, fontSize = 10.sp, color = color, maxLines = 1)
     }
 }
 
@@ -222,8 +225,11 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
             .clip(shape)
             .background(Color(0xFF0D161D))
             .border(1.dp, Palette.PanelBorder, shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) { content() }
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        // Material's 24 sp lines push the last rows out of the card when the radio button takes its share of the height
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified), content)
+    }
 }
 
 @Composable

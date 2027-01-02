@@ -128,6 +128,7 @@ private val cases: List<Pair<Heard, List<String>>> = listOf(
     ask(Topic.CAR_PACE, Target.AHEAD) to listOf("what's his pace", "pace of guy ahead"),
     ask(Topic.CAR_PACE, Target.BEHIND) to listOf("pace of guy behind"),
     ask(Topic.CAR_BATTERY, Target.BEHIND) to listOf("ers of guy behind"),
+    ask(Topic.CAR_SECTORS, Target.LEADER) to listOf("which sector am i faster than the leader"),
     ask(Topic.CAR_SECTORS, Target.AHEAD) to listOf("where am i losing time to him"),
     ask(Topic.CAR_REPORT, Target.AHEAD) to listOf("where are they", "how are they doing", "who's ahead", "how is he doing", "update on guy ahead"),
     ask(Topic.CAR_REPORT, Target.LEADER) to listOf("who's in the lead"),
